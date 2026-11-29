@@ -105,7 +105,7 @@ export default function Login() {
             startLabel={t.auth.continueTelegram}
             disabled={me.isPending}
             waitingHelp={miniApp ? t.auth.loginWaitingHelpMiniApp : t.auth.loginWaitingHelp}
-            dismissMiniApp={miniApp}
+            dismissMiniApp
             stuckSteps={t.auth.loginStuckSteps}
           />
         )}

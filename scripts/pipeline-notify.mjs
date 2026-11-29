@@ -164,11 +164,11 @@ export function renderEvent(eventName, payload, now = new Date()) {
 const ICON = { success: '✅', failure: '❌' };
 
 /**
- * One notice for a finished workflow. `results` is `toJSON(needs)` from the closing job:
+ * A running or finished workflow notice. `results` is `toJSON(needs)` from the closing job:
  * { jobId: { result: 'success' | 'failure' | 'cancelled' | 'skipped' } }.
- * A run that was only cancelled (a newer push replaced it) says nothing.
+ * A run that was only cancelled (a newer push replaced it) skips the final notice.
  */
-export function renderRun({ title, results, env, payload, note, now = new Date() }) {
+export function renderRun({ title, results, env, payload, note, running = false, now = new Date() }) {
   const jobs = Object.entries(results ?? {}).map(([id, v]) => ({
     id,
     result: v?.result ?? 'unknown',
@@ -179,17 +179,20 @@ export function renderRun({ title, results, env, payload, note, now = new Date()
   if (overall === 'cancelled') return null;
 
   const pr = payload?.pull_request;
-  const branch = pr ? pr.head?.ref : env.GITHUB_REF_NAME;
+  const ci = payload?.workflow_run;
+  const branch = pr?.head?.ref ?? ci?.head_branch ?? env.GITHUB_REF_NAME;
   const server = env.GITHUB_SERVER_URL ?? 'https://github.com';
   const repo = env.GITHUB_REPOSITORY ?? '';
   const runUrl = env.GITHUB_RUN_ID
     ? `${server}/${repo}/actions/runs/${env.GITHUB_RUN_ID}`
     : undefined;
-  const sha = pr?.head?.sha ?? env.GITHUB_SHA;
+  const sha = env.RUN_SHA || (pr?.head?.sha ?? ci?.head_sha ?? env.GITHUB_SHA);
   const message = pr ? pr.title : (payload?.head_commit?.message ?? '');
 
   const lines = [
-    `${ICON[overall]} <b>${esc(title)} ${overall === 'success' ? 'passed' : 'failed'}</b>`,
+    running
+      ? `⏳ <b>${esc(title)} running</b>`
+      : `${ICON[overall]} <b>${esc(title)} ${overall === 'success' ? 'passed' : 'failed'}</b>`,
     `${esc(repo)} · <code>${esc(branch)}</code>${sha ? ` · ${esc(shortSha(sha))}` : ''}`,
   ];
   if (message) lines.push(esc(firstLine(message, 100)));
@@ -199,11 +202,13 @@ export function renderRun({ title, results, env, payload, note, now = new Date()
   if (env.GITHUB_ACTOR) lines.push(`by ${esc(env.GITHUB_ACTOR)}`);
 
   // Deploy starts when CI ends; CI starts with the push. A run repeated by hand has another start, which we don't know.
-  const ci = payload?.workflow_run;
   const first = Number(env.GITHUB_RUN_ATTEMPT ?? 1) === 1;
-  const took = first && since(ci ? ci.updated_at : (pr?.updated_at ?? payload?.repository?.pushed_at), now);
+  const took =
+    !running &&
+    first &&
+    since(ci ? ci.updated_at : (pr?.updated_at ?? payload?.repository?.pushed_at), now);
   lines.push('', `${when(now)}${took ? ` · took ${took}` : ''}`);
-  const live = first && ci && overall === 'success' && since(ci.run_started_at, now);
+  const live = !running && first && ci && overall === 'success' && since(ci.run_started_at, now);
   if (live) lines.push(`🚀 Live ${live} after the push`);
   return { text: lines.join('\n'), url: runUrl, button: 'Open run' };
 }
@@ -274,7 +279,7 @@ async function main() {
 
   let msg = null;
   if (mode === 'event') msg = renderEvent(env.GITHUB_EVENT_NAME, payload);
-  else if (mode === 'run') {
+  else if (mode === 'start' || mode === 'run') {
     let results = {};
     try {
       results = JSON.parse(env.RUN_RESULTS || '{}');
@@ -287,9 +292,10 @@ async function main() {
       env,
       payload,
       note: env.RUN_NOTE,
+      running: mode === 'start',
     });
   } else {
-    console.error('usage: pipeline-notify.mjs event|run');
+    console.error('usage: pipeline-notify.mjs event|start|run');
     process.exit(2);
   }
 

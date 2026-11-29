@@ -166,4 +166,26 @@ describe('Inside Telegram (Mini App)', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('uses the native Mini App handoff even when the login page has no launch fragment', async () => {
+    window.location.hash = '';
+    const postEvent = vi.fn();
+    vi.stubGlobal('TelegramWebviewProxy', { postEvent });
+    try {
+      serve({
+        '/auth/telegram/start': () => ({
+          requestId: RID,
+          deepLink: 'https://t.me/Cambo_KB_Bot?start=abc',
+          matchCode: '47',
+        }),
+      });
+      renderAt('/login');
+      await userEvent.click(await screen.findByRole('button', { name: 'Continue with Telegram' }));
+      await userEvent.click(await screen.findByRole('link', { name: 'Open bot chat' }));
+      expect(postEvent).toHaveBeenNthCalledWith(1, 'web_app_open_tg_link', '{"path_full":"/Cambo_KB_Bot?start=abc"}');
+      expect(postEvent).toHaveBeenNthCalledWith(2, 'web_app_close', '{}');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

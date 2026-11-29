@@ -38,9 +38,11 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     outputs:
+      sha: ${{ steps.tag.outputs.sha }}
       tag: ${{ steps.tag.outputs.tag }}
-    # Nothing of this repository is needed here: the server fetches the commit itself.
-    permissions: {}
+    # Checkout only needs read access for the notice. The server fetches the commit itself.
+    permissions:
+      contents: read
     timeout-minutes: 30
     steps:
       - name: Which commit
@@ -53,6 +55,27 @@ jobs:
           [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "Not a full commit id"; exit 1; }
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "tag=sha-${sha:0:7}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          sparse-checkout: scripts/pipeline-notify.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        continue-on-error: true
+        with:
+          node-version: 22
+      - name: Announce deploy is running
+        continue-on-error: true
+        timeout-minutes: 2
+        run: node scripts/pipeline-notify.mjs start
+        env:
+          RUN_TITLE: Deploy
+          RUN_SHA: ${{ steps.tag.outputs.sha }}
+          RUN_NOTE: Image tag ${{ steps.tag.outputs.tag }} on ${{ vars.PUBLIC_HOST }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_PIPELINE_THREAD_ID: ${{ vars.TELEGRAM_PIPELINE_THREAD_ID }}
       - name: Ask the server to update itself
         env:
           HOST: ${{ secrets.DEPLOY_HOST }}
@@ -84,6 +107,7 @@ jobs:
       - run: node scripts/pipeline-notify.mjs run
         env:
           RUN_TITLE: Deploy
+          RUN_SHA: ${{ needs.deploy.outputs.sha }}
           RUN_RESULTS: ${{ toJSON(needs) }}
           RUN_NOTE: Image tag ${{ needs.deploy.outputs.tag }} on ${{ vars.PUBLIC_HOST }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}

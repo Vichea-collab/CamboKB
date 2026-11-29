@@ -8,9 +8,18 @@ import { useLocation, useNavigate } from 'react-router';
  */
 const SCRIPT_SRC = 'https://telegram.org/js/telegram-web-app.js';
 
-/** Telegram opens a Mini App with launch parameters (tgWebAppData, tgWebAppVersion, ...) in the address. */
+// React Router can replace Telegram's launch fragment as the customer moves around the shop.
+const launchHash = window.location.hash;
+const nativeBridge = () =>
+  (window as Window & { TelegramWebviewProxy?: { postEvent(event: string, data: string): void } })
+    .TelegramWebviewProxy;
+
+/** The native bridge also identifies the Mini App when launch data is absent. */
 export const isTelegramMiniApp = () =>
-  window.location.hash.includes('tgWebApp') || Boolean(telegramApp()?.initData);
+  launchHash.includes('tgWebApp') ||
+  window.location.hash.includes('tgWebApp') ||
+  Boolean(telegramApp()?.initData) ||
+  typeof nativeBridge()?.postEvent === 'function';
 
 /** Load the script when inside Telegram; resolves when it is ready, or after `timeoutMs` so the store never waits for it. */
 export function loadTelegramScript(timeoutMs = 3000): Promise<void> {
@@ -90,6 +99,22 @@ export const telegramApp = () =>
 
 /** Open the bot through Telegram itself. A login handoff dismisses the Mini App overlay. */
 export function openTelegramChat(url: string, dismissMiniApp: boolean): boolean {
+  const link = new URL(url, window.location.href);
+  if (link.origin !== 'https://t.me') return false;
+
+  // Mobile Telegram injects this bridge even if its SDK script did not load or lost launch metadata.
+  const bridge = nativeBridge();
+  if (typeof bridge?.postEvent === 'function') {
+    try {
+      bridge.postEvent('web_app_open_tg_link', JSON.stringify({ path_full: link.pathname + link.search }));
+      if (dismissMiniApp) bridge.postEvent('web_app_close', '{}');
+      return true;
+    } catch {
+      // Try the SDK if the native bridge is unavailable.
+    }
+  }
+
+  if (!isTelegramMiniApp()) return false;
   const app = telegramApp();
   if (!app?.openTelegramLink) return false;
   try {
@@ -109,7 +134,8 @@ export function telegramInitData(): string | undefined {
   if (!isTelegramMiniApp()) return undefined;
   const fromScript = telegramApp()?.initData;
   if (fromScript) return fromScript;
-  return new URLSearchParams(window.location.hash.slice(1)).get('tgWebAppData') || undefined;
+  const fromHash = (hash: string) => new URLSearchParams(hash.slice(1)).get('tgWebAppData');
+  return fromHash(window.location.hash) || fromHash(launchHash) || undefined;
 }
 
 /**

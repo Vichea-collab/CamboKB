@@ -52,6 +52,15 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Announce CI is running
+        continue-on-error: true
+        timeout-minutes: 2
+        run: node scripts/pipeline-notify.mjs start
+        env:
+          RUN_TITLE: CI
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_PIPELINE_THREAD_ID: ${{ vars.TELEGRAM_PIPELINE_THREAD_ID }}
       - run: npm ci
       - run: npx prisma generate --schema api/prisma/schema.prisma
       - run: npm run lint
@@ -134,7 +143,7 @@ jobs:
         run: docker compose --profile observability down -v
 
   # The verdict, posted to the Telegram "Pipeline" topic. Runs even when something above failed.
-  # A run replaced by a newer push (cancelled) stays silent. See scripts/pipeline-notify.mjs.
+  # A run replaced by a newer push (cancelled) sends no final verdict.
   notify:
     name: Telegram notice
     runs-on: ubuntu-latest

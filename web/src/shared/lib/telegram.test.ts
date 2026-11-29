@@ -6,6 +6,7 @@ import {
   configureTelegramApp,
   isTelegramMiniApp,
   loadTelegramScript,
+  openTelegramChat,
   useTelegramBackButton,
 } from './telegram';
 
@@ -19,6 +20,7 @@ describe('Telegram Mini App script', () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
     window.location.hash = '';
   });
 
@@ -37,6 +39,18 @@ describe('Telegram Mini App script', () => {
     expect(scripts()[0]!.async).toBe(true);
     scripts()[0]!.dispatchEvent(new Event('load'));
     await expect(done).resolves.toBeUndefined();
+  });
+
+  it('opens the bot and closes the native sheet when the SDK and launch fragment are unavailable', () => {
+    const postEvent = vi.fn();
+    vi.stubGlobal('TelegramWebviewProxy', { postEvent });
+
+    expect(isTelegramMiniApp()).toBe(true);
+    expect(openTelegramChat('https://t.me/Cambo_KB_Bot?start=test', true)).toBe(true);
+    expect(postEvent.mock.calls).toEqual([
+      ['web_app_open_tg_link', JSON.stringify({ path_full: '/Cambo_KB_Bot?start=test' })],
+      ['web_app_close', '{}'],
+    ]);
   });
 
   it('never keeps the store waiting: it gives up on a slow or blocked script', async () => {

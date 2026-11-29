@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { t } from '../../shared/lib/strings';
-import { openTelegramChat } from '../../shared/lib/telegram';
+import { isTelegramMiniApp, openTelegramChat } from '../../shared/lib/telegram';
 import { Spinner } from '../../shared/ui/Page';
 import type { useTelegramVerification } from './useTelegramVerification';
 
@@ -43,10 +43,10 @@ export function TelegramStep({
       >
         <Spinner className="mx-auto mb-3 size-10" />
         <p className="font-bold">{t.auth.waiting}</p>
-        <p className="mt-1 text-sm text-muted">{waitingHelp}</p>
+        <p className="mt-1.5 text-sm leading-relaxed text-muted">{waitingHelp}</p>
         {tg.matchCode && (
           <div className="mt-4 rounded-xl bg-surface p-3 ring-1 ring-line">
-            <p className="text-sm text-muted">{t.auth.matchCodeLabel}</p>
+            <p className="text-sm leading-relaxed text-muted">{t.auth.matchCodeLabel}</p>
             <p className="mt-1 font-display text-4xl font-extrabold tracking-[0.2em] tabular-nums">
               {tg.matchCode}
             </p>
@@ -55,7 +55,7 @@ export function TelegramStep({
         {stuck && (
           <div className="mt-4 rounded-xl bg-yellow/8 p-3 text-left text-sm ring-1 ring-yellow/25">
             <p className="font-bold text-yellow">{t.auth.stuckTitle}</p>
-            <ol className="mt-1.5 list-decimal space-y-1 pl-5 text-ink/90">
+            <ol className="mt-1.5 list-decimal space-y-1.5 pl-5 leading-relaxed text-ink/90">
               {stuckSteps.map((step) => (
                 <li key={step}>{step}</li>
               ))}
@@ -72,7 +72,7 @@ export function TelegramStep({
               if (openTelegramChat(event.currentTarget.href, dismissMiniApp)) event.preventDefault();
             }}
           >
-            {dismissMiniApp ? t.auth.openBotChat : t.auth.openTelegram}
+            {dismissMiniApp && isTelegramMiniApp() ? t.auth.openBotChat : t.auth.openTelegram}
           </a>
         ) : (
           <button type="button" onClick={tg.start} className="btn-ghost mt-4">

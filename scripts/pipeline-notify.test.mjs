@@ -130,6 +130,35 @@ describe('workflow run', () => {
   };
   const payload = { head_commit: { message: 'feat: ship it\n\nbody' } };
 
+  it('announces CI is running and links to the run before it has results', () => {
+    const m = renderRun({ title: 'CI', env, payload, running: true });
+    assert.match(m.text, /^⏳ <b>CI running<\/b>/);
+    assert.match(m.text, /<code>main<\/code> · abcdef1/);
+    assert.equal(m.url, 'https://github.com/acme/shop/actions/runs/777');
+  });
+
+  it('announces Deploy is running for the selected commit without a live or duration line', () => {
+    const m = renderRun({
+      title: 'Deploy',
+      env: { ...env, RUN_SHA: '1234567890abcdef' },
+      payload: {
+        workflow_run: {
+          head_sha: '3333333333333333',
+          head_branch: 'main',
+          run_started_at: '2026-11-29T08:00:00Z',
+          updated_at: '2026-11-29T08:05:00Z',
+        },
+      },
+      note: 'Image tag sha-1234567',
+      now: new Date('2026-11-29T08:06:00Z'),
+      running: true,
+    });
+    assert.match(m.text, /^⏳ <b>Deploy running<\/b>/);
+    assert.match(m.text, /<code>main<\/code> · 1234567/);
+    assert.match(m.text, /Image tag sha-1234567/);
+    assert.doesNotMatch(m.text, /Live|took/);
+  });
+
   it('passed', () => {
     const m = renderRun({
       title: 'CI',
