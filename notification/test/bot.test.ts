@@ -287,6 +287,20 @@ describe('order buttons in Telegram', () => {
       expect(ctx.api.statusCalls).toEqual([]);
     });
 
+    it('sends the Mini App return button after confirmation', async () => {
+      const url = 'https://shop.example.com/login';
+      ctx.api.loginReply = { outcome: 'confirmed', text: 'Confirmed', returnUrl: url };
+      await tap(`login:${REQ}:y`);
+      await Outbox.idle();
+      expect(ctx.telegram.to(CUSTOMER)).toEqual([
+        expect.objectContaining({
+          opts: expect.objectContaining({
+            replyMarkup: { inline_keyboard: [[{ text: '🛒 Back to shop', web_app: { url } }]] },
+          }),
+        }),
+      ]);
+    });
+
     it('shows an alert and leaves the buttons when the tap is from another Telegram account', async () => {
       ctx.api.loginReply = { outcome: 'not_yours', text: 'This login request is for a different Telegram account.' };
       await tap(`login:${REQ}:y`);

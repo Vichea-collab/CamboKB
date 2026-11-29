@@ -1,6 +1,6 @@
 import type { LoginConfirmReply, LoginConfirmRequest } from '@cambo/shared';
 import type { AppDeps } from '../../http/app';
-import { BOT_TEXT } from './updates';
+import { BOT_TEXT, loginReturnUrl } from './updates';
 
 /**
  * Someone tapped "Log me in" or "Not me" under the login message in Telegram. The notification service passes on
@@ -8,9 +8,10 @@ import { BOT_TEXT } from './updates';
  * and only while it is still waiting. Nothing else makes a login request VERIFIED for a linked account.
  */
 export async function confirmLogin(
-  { prisma }: AppDeps,
+  deps: AppDeps,
   input: LoginConfirmRequest,
 ): Promise<LoginConfirmReply> {
+  const { prisma } = deps;
   const reply = (outcome: LoginConfirmReply['outcome'], text: string) => ({ outcome, text });
   const request = await prisma.telegramAuthRequest.findUnique({ where: { id: input.requestId } });
   if (!request || request.purpose !== 'LOGIN') return reply('expired', BOT_TEXT.loginExpired);
@@ -35,5 +36,7 @@ export async function confirmLogin(
     where: { ...waiting, expiresAt: { gt: new Date() } },
     data: { status: 'VERIFIED', verifiedAt: new Date() },
   });
-  return count === 1 ? reply('confirmed', BOT_TEXT.loginDone) : reply('expired', BOT_TEXT.loginExpired);
+  if (count !== 1) return reply('expired', BOT_TEXT.loginExpired);
+  const returnUrl = loginReturnUrl(deps);
+  return { ...reply('confirmed', returnUrl ? BOT_TEXT.loginBackToShop : BOT_TEXT.loginDone), returnUrl };
 }

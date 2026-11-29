@@ -2,9 +2,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../shared/ui/MapPicker', () => ({ default: () => <div data-testid="map" /> }));
+vi.mock('../../shared/ui/MapPicker', () => ({
+  default: ({ onChange }: { onChange: (pin: { lat: number; lng: number }) => void }) => (
+    <button type="button" onClick={() => onChange({ lat: 13.36, lng: 103.86 })}>Set map pin</button>
+  ),
+}));
 vi.mock('../../shared/lib/api', async (orig) => ({ ...(await orig<typeof import('../../shared/lib/api')>()), api: vi.fn() }));
 import { api, ApiError } from '../../shared/lib/api';
 import { useCart } from '../cart/cart-store';
@@ -17,7 +21,7 @@ const quote = (over: object = {}) => ({ items: [{ productId: PID, name: product.
 let orderCalls: { headers?: Record<string, string>; body?: unknown }[] = [];
 let quoteCalls: { pin?: { lat: number; lng: number } | null }[] = [];
 
-function mockServer(opts: { promoValid?: boolean; khqr?: boolean; shared?: 'location' | 'expired' } = {}) {
+function mockServer(opts: { promoValid?: boolean; khqr?: boolean } = {}) {
   orderCalls = [];
   quoteCalls = [];
   vi.mocked(api).mockImplementation(async (path: string, init?: { body?: unknown; headers?: Record<string, string> }) => {
@@ -43,11 +47,6 @@ function mockServer(opts: { promoValid?: boolean; khqr?: boolean; shared?: 'loca
       await new Promise((r) => setTimeout(r, 50));
       return { id: 'o1', number: 'CS-250001', payment: { method: (init?.body as { paymentMethod: string }).paymentMethod } };
     }
-    // Sharing the delivery location through the Telegram bot.
-    if (path === '/auth/telegram/current') return { request: null };
-    if (path === '/auth/telegram/start') return { requestId: 'r1', deepLink: 'https://t.me/shop_bot?start=abc' };
-    if (path === '/auth/telegram/r1/status')
-      return opts.shared === 'expired' ? { status: 'EXPIRED' } : { status: 'VERIFIED', lat: 11.5651, lng: 104.9123 };
     throw new Error(`unexpected ${path}`);
   });
 }
@@ -74,11 +73,9 @@ async function choose(label: string, option: string | RegExp) {
 describe('Checkout', () => {
   beforeEach(() => {
     useCart.setState({ items: [{ productId: PID, quantity: 1 }] });
-    // Sharing a location through the Telegram bot is offered on phones (see the desktop test below).
-    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
-      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148',
-    );
   });
+
+  afterEach(() => vi.unstubAllGlobals());
 
   it('shows grey blocks for the amounts until they are known, then the amounts', async () => {
     mockServer();
@@ -120,15 +117,14 @@ describe('Checkout', () => {
     expect(await screen.findByRole('link', { name: 'Back to the shop' })).toHaveAttribute('href', '/');
   });
 
-  it('does not offer Telegram location sharing on a computer, where Telegram cannot send a location', async () => {
-    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
-      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/130.0 Safari/537.36',
-    );
+  it('offers one optional delivery note with an example and no Telegram location controls', async () => {
     mockServer();
     renderCheckout();
     expect(await screen.findByRole('button', { name: /Use my location/ })).toBeInTheDocument();
+    expect(screen.getByLabelText('Note (optional)')).toHaveAttribute('placeholder', expect.stringContaining('blue gate'));
+    expect(screen.getByLabelText('Note (optional)')).not.toBeRequired();
+    expect(screen.queryByLabelText('Address / note for the driver')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Share location in Telegram/ })).not.toBeInTheDocument();
-    expect(screen.getByText(/Telegram on a computer can’t send a location/)).toBeInTheDocument();
   });
 
   it('hides Grab and disables cash on delivery for provinces', async () => {
@@ -148,43 +144,28 @@ describe('Checkout', () => {
     expect((await screen.findAllByText('$23.00')).length).toBeGreaterThan(0);
   });
 
-  it('moves the pin to the location the customer shared in Telegram, and prices the delivery from it', async () => {
-    mockServer({ shared: 'location' });
-    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+  it('prices and places a Grab order using the current location with no note', async () => {
+    mockServer();
+    const pin = { lat: 11.5651, lng: 104.9123 };
+    vi.stubGlobal('navigator', Object.create(navigator, {
+      geolocation: { value: { getCurrentPosition: (success: PositionCallback) =>
+        success({ coords: { latitude: pin.lat, longitude: pin.lng } } as GeolocationPosition) } },
+    }));
     renderCheckout();
-    await userEvent.click(await screen.findByRole('button', { name: /Share location in Telegram/ }));
-    expect(open).toHaveBeenCalledWith('https://t.me/shop_bot?start=abc', '_blank', 'noopener');
-    expect(await screen.findByText(/Location received from Telegram/, {}, { timeout: 5000 })).toBeInTheDocument();
-    await waitFor(() => expect(quoteCalls.at(-1)?.pin).toEqual({ lat: 11.5651, lng: 104.9123 }));
-    open.mockRestore();
-  });
-
-  it('tells the customer when the Telegram location request ran out', async () => {
-    mockServer({ shared: 'expired' });
-    const open = vi.spyOn(window, 'open').mockReturnValue(null);
-    renderCheckout();
-    await userEvent.click(await screen.findByRole('button', { name: /Share location in Telegram/ }));
-    expect(await screen.findByRole('alert', {}, { timeout: 5000 })).toHaveTextContent(/took too long/);
-    open.mockRestore();
-  });
-
-  it('will not place a Grab order until a map pin is set, then sends the pin with the order', async () => {
-    mockServer({ shared: 'location' });
-    const open = vi.spyOn(window, 'open').mockReturnValue(null);
-    renderCheckout();
-    await userEvent.type(await screen.findByLabelText('Address / note for the driver'), 'St. 315');
     const place = await screen.findByRole('button', { name: 'Place order' });
     expect(place).toBeDisabled();
-    expect(screen.getByText(/Set your delivery pin first/)).toBeInTheDocument();
+    expect(screen.getByText(/Set your delivery pin/)).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: /Share location in Telegram/ }));
-    await waitFor(() => expect(place).toBeEnabled(), { timeout: 5000 });
-    expect(screen.queryByText(/Set your delivery pin first/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Use my location/ }));
+    expect(place).toBeDisabled();
+    await waitFor(() => expect(place).toBeEnabled());
+    expect(quoteCalls.at(-1)?.pin).toEqual(pin);
+    expect(screen.queryByText(/Set your delivery pin/)).not.toBeInTheDocument();
 
     await userEvent.click(place);
     expect(await screen.findByText('success page')).toBeInTheDocument();
-    expect((orderCalls[0]!.body as { pin?: unknown }).pin).toEqual({ lat: 11.5651, lng: 104.9123 });
-    open.mockRestore();
+    expect(orderCalls[0]!.body).toMatchObject({ pin, note: undefined });
+    expect(orderCalls[0]!.body).not.toHaveProperty('addressLine');
   });
 
   it('explains an invalid promo code', async () => {
@@ -198,8 +179,8 @@ describe('Checkout', () => {
   it('sends one order with an idempotency key when Place order is double-clicked', async () => {
     mockServer();
     renderCheckout();
-    await choose('Delivery service', /VET/); // Grab would need a map pin
-    await userEvent.type(await screen.findByLabelText('Address / note for the driver'), 'St. 315');
+    await choose('Delivery service', /VET/);
+    await userEvent.click(await screen.findByRole('button', { name: 'Set map pin' }));
     const button = await screen.findByRole('button', { name: 'Place order' });
     await waitFor(() => expect(button).toBeEnabled());
     await userEvent.dblClick(button);
@@ -214,12 +195,18 @@ describe('Checkout', () => {
     renderCheckout();
     await choose('Delivery location', 'Province (តាមខេត្ត)');
     await waitFor(() => expect(screen.getByRole('radio', { name: /KHQR/ })).toBeChecked());
-    await userEvent.type(screen.getByLabelText('Address / note for the driver'), 'Siem Reap');
+    await userEvent.type(screen.getByLabelText('Note (optional)'), 'Please call when you arrive');
+    await userEvent.click(await screen.findByRole('button', { name: 'Set map pin' }));
     const button = screen.getByRole('button', { name: 'Place order' });
     await waitFor(() => expect(button).toBeEnabled());
     await userEvent.click(button);
     expect(await screen.findByText('payment page')).toBeInTheDocument();
-    expect(orderCalls[0]!.body).toMatchObject({ region: 'PROVINCE', paymentMethod: 'KHQR' });
+    expect(orderCalls[0]!.body).toMatchObject({
+      region: 'PROVINCE',
+      paymentMethod: 'KHQR',
+      pin: { lat: 13.36, lng: 103.86 },
+      note: 'Please call when you arrive',
+    });
   });
 
   it('keeps KHQR off when the store has not set it up', async () => {

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { t } from '../../shared/lib/strings';
+import { openTelegramChat } from '../../shared/lib/telegram';
 import { Spinner } from '../../shared/ui/Page';
 import type { useTelegramVerification } from './useTelegramVerification';
 
@@ -22,6 +23,7 @@ export function TelegramStep({
   disabled,
   waitingHelp = t.auth.waitingHelp,
   stuckSteps = t.auth.stuckSteps,
+  dismissMiniApp = false,
 }: {
   tg: ReturnType<typeof useTelegramVerification>;
   startLabel: string;
@@ -29,6 +31,7 @@ export function TelegramStep({
   /** What to do in Telegram while this page waits. */
   waitingHelp?: string;
   stuckSteps?: readonly string[];
+  dismissMiniApp?: boolean;
 }) {
   const stuck = useAfter(tg.status === 'waiting', 20_000);
   if (tg.status === 'waiting') {
@@ -59,13 +62,22 @@ export function TelegramStep({
             </ol>
           </div>
         )}
-        {tg.deepLink && (
-          <p className="mt-4 text-sm text-muted">
-            {t.auth.openTelegramHint}{' '}
-            <a href={tg.deepLink} target="_blank" rel="noopener noreferrer" className="link">
-              {t.auth.openTelegram}
-            </a>
-          </p>
+        {tg.deepLink ? (
+          <a
+            href={tg.deepLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn mt-4 w-full bg-[#2aabee] text-white hover:bg-[#229ed9]"
+            onClick={(event) => {
+              if (openTelegramChat(event.currentTarget.href, dismissMiniApp)) event.preventDefault();
+            }}
+          >
+            {dismissMiniApp ? t.auth.openBotChat : t.auth.openTelegram}
+          </a>
+        ) : (
+          <button type="button" onClick={tg.start} className="btn-ghost mt-4">
+            {t.auth.startAgain}
+          </button>
         )}
       </div>
     );

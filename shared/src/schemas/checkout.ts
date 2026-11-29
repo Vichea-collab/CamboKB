@@ -15,9 +15,12 @@ export const quoteSchema = z.object({
 export const createOrderSchema = quoteSchema.extend({
   contactName: z.string().trim().min(1).max(60),
   contactPhone: phoneSchema,
-  addressLine: z.string().trim().min(1).max(500),
+  addressLine: z.string().trim().min(1).max(500).optional(),
   note: z.string().trim().max(500).optional(),
   paymentMethod: z.enum(PAYMENT_METHODS),
+}).refine(({ addressLine, pin }) => Boolean(addressLine || pin), {
+  path: ['pin'],
+  message: 'Provide a delivery address or set a map pin',
 });
 
 export const updateProfileSchema = z.object({

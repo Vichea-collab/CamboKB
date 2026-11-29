@@ -77,6 +77,7 @@ export default function Login() {
   if (me.data) return <Navigate to={next} replace />;
 
   const finishing = tg.status === 'verified' || complete.isPending;
+  const miniApp = isTelegramMiniApp();
   return (
     <AuthCard
       title={t.auth.loginTitle}
@@ -102,7 +103,9 @@ export default function Login() {
           <TelegramStep
             tg={tg}
             startLabel={t.auth.continueTelegram}
-            waitingHelp={isTelegramMiniApp() ? t.auth.loginWaitingHelpMiniApp : t.auth.loginWaitingHelp}
+            disabled={me.isPending}
+            waitingHelp={miniApp ? t.auth.loginWaitingHelpMiniApp : t.auth.loginWaitingHelp}
+            dismissMiniApp={miniApp}
             stuckSteps={t.auth.loginStuckSteps}
           />
         )}

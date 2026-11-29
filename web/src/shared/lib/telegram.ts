@@ -9,19 +9,8 @@ import { useLocation, useNavigate } from 'react-router';
 const SCRIPT_SRC = 'https://telegram.org/js/telegram-web-app.js';
 
 /** Telegram opens a Mini App with launch parameters (tgWebAppData, tgWebAppVersion, ...) in the address. */
-export const isTelegramMiniApp = () => window.location.hash.includes('tgWebApp');
-
-/**
- * The bot's "Share my location" button only works in Telegram's phone and tablet apps. Telegram Desktop
- * and Telegram Web can't send a location (the button does nothing there), so offer it only on a touch device.
- */
-export function canShareLocationInTelegram(): boolean {
-  const ua = navigator.userAgent;
-  // iPadOS announces itself as a Mac, but has a touch screen.
-  return (
-    /Android|iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
-  );
-}
+export const isTelegramMiniApp = () =>
+  window.location.hash.includes('tgWebApp') || Boolean(telegramApp()?.initData);
 
 /** Load the script when inside Telegram; resolves when it is ready, or after `timeoutMs` so the store never waits for it. */
 export function loadTelegramScript(timeoutMs = 3000): Promise<void> {
@@ -52,6 +41,8 @@ export type TelegramWebApp = {
   /** The signed launch data (query-string form) the server checks to log the customer in. */
   initData?: string;
   ready(): void;
+  openTelegramLink?(url: string): void;
+  close?(): void;
   expand(): void;
   setHeaderColor?(color: string): void;
   setBackgroundColor?(color: string): void;
@@ -96,6 +87,19 @@ export function configureTelegramApp(app: TelegramWebApp | undefined, color: str
 
 export const telegramApp = () =>
   (window as { Telegram?: { WebApp?: TelegramWebApp } }).Telegram?.WebApp;
+
+/** Open the bot through Telegram itself. A login handoff dismisses the Mini App overlay. */
+export function openTelegramChat(url: string, dismissMiniApp: boolean): boolean {
+  const app = telegramApp();
+  if (!app?.openTelegramLink) return false;
+  try {
+    app.openTelegramLink(url);
+  } catch {
+    return false;
+  }
+  if (dismissMiniApp) app.close?.();
+  return true;
+}
 
 /**
  * The Mini App's signed launch data, or undefined outside Telegram. Read from Telegram's script when it

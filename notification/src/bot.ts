@@ -166,7 +166,16 @@ async function handleLoginButton(
         .catch((err) => logger.debug({ err }, 'could not remove the login buttons'));
     await answer(result.text);
     if (cq.message && result.outcome === 'confirmed')
-      await outbox.enqueue({ chatId: cq.message.chat.id, text: result.text, requestId: currentRequestId() });
+      await outbox.enqueue({
+        chatId: cq.message.chat.id,
+        text: result.text,
+        requestId: currentRequestId(),
+        ...(result.returnUrl && {
+          replyMarkup: {
+            inline_keyboard: [[{ text: '🛒 Back to shop', web_app: { url: result.returnUrl } }]],
+          },
+        }),
+      });
   } catch (err) {
     logger.error({ err, requestId }, 'Telegram login button failed');
     await answer(

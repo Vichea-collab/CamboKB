@@ -232,6 +232,7 @@ export type LoginConfirmRequest = z.infer<typeof loginConfirmRequestSchema>;
 export const loginConfirmReplySchema = z.object({
   outcome: z.enum(['confirmed', 'declined', 'expired', 'not_yours']),
   text: z.string(),
+  returnUrl: z.url().optional(),
 });
 export type LoginConfirmReply = z.infer<typeof loginConfirmReplySchema>;
 

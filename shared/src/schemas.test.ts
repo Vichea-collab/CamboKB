@@ -40,4 +40,9 @@ describe('schemas', () => {
   it('accepts a valid order and normalizes contact phone', () => {
     expect(createOrderSchema.parse(order).contactPhone).toBe('+85512345678');
   });
+  it('requires a delivery pin when there is no typed address', () => {
+    const withoutAddress = { ...order, addressLine: undefined };
+    expect(createOrderSchema.safeParse(withoutAddress).success).toBe(false);
+    expect(createOrderSchema.safeParse({ ...withoutAddress, pin: { lat: 11.57, lng: 104.9 } }).success).toBe(true);
+  });
 });

@@ -1,8 +1,9 @@
 import type { PublicUser } from '@cambo/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../shared/lib/api';
+import { isTelegramMiniApp, openTelegramChat } from '../../shared/lib/telegram';
 
-export type TgPurpose = 'LOGIN' | 'CHANGE_PHONE' | 'SHARE_LOCATION';
+export type TgPurpose = 'LOGIN' | 'CHANGE_PHONE';
 type Status = 'idle' | 'starting' | 'waiting' | 'verified' | 'expired' | 'declined' | 'error';
 type StatusResponse = {
   /** DECLINED: the customer tapped "Not me" in the bot (LOGIN). */
@@ -11,19 +12,10 @@ type StatusResponse = {
   matchCode?: string;
   phone?: string;
   firstName?: string;
-  /** SHARE_LOCATION: what the customer shared in the bot. */
-  lat?: number;
-  lng?: number;
 };
-export type SharedLocation = { lat: number; lng: number };
-const locationOf = (st: StatusResponse): SharedLocation | undefined =>
-  st.lat !== undefined && st.lng !== undefined ? { lat: st.lat, lng: st.lng } : undefined;
 
 const POLL_MS = 2000;
 const GIVE_UP_MS = 10 * 60 * 1000;
-
-type TelegramWebApp = { openTelegramLink?: (url: string) => void };
-const telegramApp = () => (window as { Telegram?: { WebApp?: TelegramWebApp } }).Telegram?.WebApp;
 
 /** Where a finished request leaves the page: a "Not me" tap is told apart from a plain expiry. */
 const endOf = (st: StatusResponse): Status | undefined =>
@@ -41,37 +33,45 @@ export function useTelegramVerification(purpose: TgPurpose, phone?: string) {
     matchCode?: string;
     firstName?: string;
     maskedPhone?: string;
-    location?: SharedLocation;
     /** Set when the server already started the session (a bot link claimed for LOGIN). */
     user?: PublicUser;
     error?: unknown;
   }>({
     status: 'idle',
   });
-  const timer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
-  const startedAt = useRef(0);
+  const stopPolling = useRef<(() => void) | undefined>(undefined);
+  const attempt = useRef(0);
 
   const stop = useCallback(() => {
-    if (timer.current) clearInterval(timer.current);
-    timer.current = undefined;
+    stopPolling.current?.();
+    stopPolling.current = undefined;
   }, []);
-  useEffect(() => stop, [stop]);
+  useEffect(() => () => {
+    attempt.current++;
+    stop();
+  }, [stop]);
 
   /** Ask every 2 s whether the number was shared, until verified, expired or given up. */
   const poll = useCallback(
     (requestId: string) => {
-      startedAt.current = Date.now();
-      timer.current = setInterval(async () => {
-        if (Date.now() - startedAt.current > GIVE_UP_MS) {
+      stop();
+      const startedAt = Date.now();
+      let cancelled = false;
+      let checking = false;
+      const check = async () => {
+        if (cancelled || checking) return;
+        if (Date.now() - startedAt > GIVE_UP_MS) {
           stop();
           setState((s) => ({ ...s, status: 'expired' }));
           return;
         }
+        checking = true;
         try {
           const st = await api<StatusResponse>(`/auth/telegram/${requestId}/status`);
+          if (cancelled) return;
           if (st.status === 'VERIFIED') {
             stop();
-            setState((s) => ({ ...s, status: 'verified', maskedPhone: st.phone, firstName: st.firstName, location: locationOf(st) }));
+            setState((s) => ({ ...s, status: 'verified', maskedPhone: st.phone, firstName: st.firstName }));
           } else {
             const end = endOf(st);
             if (end) {
@@ -81,8 +81,24 @@ export function useTelegramVerification(purpose: TgPurpose, phone?: string) {
           }
         } catch {
           // Transient network error: keep polling until the give-up time.
+        } finally {
+          checking = false;
         }
-      }, POLL_MS);
+      };
+      const resume = () => {
+        if (document.visibilityState !== 'hidden') void check();
+      };
+      const timer = setInterval(check, POLL_MS);
+      window.addEventListener('focus', resume);
+      window.addEventListener('pageshow', resume);
+      document.addEventListener('visibilitychange', resume);
+      stopPolling.current = () => {
+        cancelled = true;
+        clearInterval(timer);
+        window.removeEventListener('focus', resume);
+        window.removeEventListener('pageshow', resume);
+        document.removeEventListener('visibilitychange', resume);
+      };
     },
     [stop],
   );
@@ -91,11 +107,12 @@ export function useTelegramVerification(purpose: TgPurpose, phone?: string) {
   // lose a verification that already happened: ask the server what this browser has open.
   useEffect(() => {
     let live = true;
+    const startedWith = attempt.current;
     api<{ request: (StatusResponse & { requestId: string }) | null }>(`/auth/telegram/current?purpose=${purpose}`)
       .then(({ request }) => {
-        if (!live || !request) return;
+        if (!live || startedWith !== attempt.current || !request) return;
         if (request.status === 'VERIFIED') {
-          setState({ status: 'verified', requestId: request.requestId, maskedPhone: request.phone, firstName: request.firstName, location: locationOf(request) });
+          setState({ status: 'verified', requestId: request.requestId, maskedPhone: request.phone, firstName: request.firstName });
         } else if (request.status === 'PENDING') {
           setState({ status: 'waiting', requestId: request.requestId, matchCode: request.matchCode });
           poll(request.requestId);
@@ -108,20 +125,39 @@ export function useTelegramVerification(purpose: TgPurpose, phone?: string) {
   }, [purpose, poll]);
 
   const start = useCallback(async () => {
+    const currentAttempt = ++attempt.current;
     stop();
     setState({ status: 'starting' });
+    const miniApp = isTelegramMiniApp();
+    // Keep the original browser tab available and reserve the new tab while the tap is still active.
+    const popup = miniApp ? null : window.open('about:blank', '_blank');
+    if (popup) popup.opener = null;
     try {
       const res = await api<{ requestId: string; deepLink: string; matchCode?: string }>('/auth/telegram/start', {
         method: 'POST',
         body: phone ? { purpose, phone } : { purpose },
       });
-      const tg = telegramApp();
-      if (tg?.openTelegramLink) tg.openTelegramLink(res.deepLink);
-      else window.open(res.deepLink, '_blank', 'noopener');
+      if (currentAttempt !== attempt.current) {
+        popup?.close();
+        return;
+      }
       setState({ status: 'waiting', deepLink: res.deepLink, requestId: res.requestId, matchCode: res.matchCode });
       poll(res.requestId);
+      // Show the login match code before the customer opens the bot from the Mini App.
+      if (popup && !popup.closed) {
+        try {
+          popup.location.replace(res.deepLink);
+        } catch {
+          popup.close();
+        }
+      }
+      else if (miniApp && purpose === 'CHANGE_PHONE') openTelegramChat(res.deepLink, false);
     } catch (error) {
-      setState({ status: 'error', error });
+      popup?.close();
+      if (currentAttempt === attempt.current) {
+        stop();
+        setState({ status: 'error', error });
+      }
     }
   }, [purpose, phone, stop, poll]);
 
@@ -131,19 +167,22 @@ export function useTelegramVerification(purpose: TgPurpose, phone?: string) {
    */
   const claim = useCallback(
     async (token: string) => {
+      const currentAttempt = ++attempt.current;
       stop();
       setState({ status: 'starting' });
       try {
         const res = await api<StatusResponse & { requestId: string; user?: PublicUser }>('/auth/telegram/claim', { method: 'POST', body: { token } });
-        setState({ status: 'verified', requestId: res.requestId, maskedPhone: res.phone, firstName: res.firstName, user: res.user });
+        if (currentAttempt === attempt.current)
+          setState({ status: 'verified', requestId: res.requestId, maskedPhone: res.phone, firstName: res.firstName, user: res.user });
       } catch {
-        setState({ status: 'expired' });
+        if (currentAttempt === attempt.current) setState({ status: 'expired' });
       }
     },
     [stop],
   );
 
   const reset = useCallback(() => {
+    attempt.current++;
     stop();
     setState({ status: 'idle' });
   }, [stop]);

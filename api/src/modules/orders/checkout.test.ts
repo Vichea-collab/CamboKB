@@ -130,6 +130,19 @@ describe('checkout', () => {
     expect(province.body.error.code).toBe('PAYMENT_METHOD_UNAVAILABLE');
   });
 
+  it('accepts a delivery pin without a typed address or note', async () => {
+    const pin = pinKm(4);
+    const res = await order(agent, orderBody({ deliveryService: 'GRAB', addressLine: undefined, pin }));
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      addressLine: 'Delivery map pin',
+      lat: pin.lat,
+      lng: pin.lng,
+      note: null,
+      deliveryFeeCents: 200,
+    });
+  });
+
   it('sells the last unit to exactly one of two simultaneous buyers', async () => {
     const last = await createProduct(ctx.prisma, { stock: 1 });
     const { agent: other } = await signedInAgent(ctx.app, ctx.prisma);

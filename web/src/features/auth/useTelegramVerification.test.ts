@@ -30,10 +30,15 @@ describe('useTelegramVerification', () => {
 
   it('starts, opens Telegram and polls until verified', async () => {
     statuses({ status: 'PENDING' }, { status: 'VERIFIED', phone: '+855 •• ••• 678', firstName: 'Dara' });
+    const replace = vi.fn();
+    const popup = { opener: window, closed: false, location: { replace } };
+    vi.mocked(window.open).mockReturnValue(popup as unknown as Window);
     const { result } = renderHook(() => useTelegramVerification('LOGIN'));
     await act(() => result.current.start());
     expect(mockApi).toHaveBeenCalledWith('/auth/telegram/start', { method: 'POST', body: { purpose: 'LOGIN' } });
-    expect(window.open).toHaveBeenCalledWith(START.deepLink, '_blank', 'noopener');
+    expect(window.open).toHaveBeenCalledWith('about:blank', '_blank');
+    expect(popup.opener).toBeNull();
+    expect(replace).toHaveBeenCalledWith(START.deepLink);
     expect(result.current.status).toBe('waiting');
     expect(result.current.deepLink).toBe(START.deepLink);
 
@@ -45,6 +50,15 @@ describe('useTelegramVerification', () => {
     const calls = statusCalls();
     await act(() => vi.advanceTimersByTimeAsync(10_000));
     expect(statusCalls()).toBe(calls);
+  });
+
+  it('checks confirmation immediately when the browser regains focus', async () => {
+    statuses({ status: 'VERIFIED', firstName: 'Dara' });
+    const { result } = renderHook(() => useTelegramVerification('LOGIN'));
+    await act(() => result.current.start());
+    await act(async () => { window.dispatchEvent(new Event('focus')); });
+    expect(result.current.status).toBe('verified');
+    expect(statusCalls()).toBe(1);
   });
 
   it('reports an expired request', async () => {

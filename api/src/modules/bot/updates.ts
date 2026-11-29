@@ -30,6 +30,7 @@ export const BOT_TEXT = {
   verified: '✅ Verified! Go back to the website to continue.',
   verifiedOpenLink: '✅ Verified! Tap the button to open Cambo Keyboard Supply. You will be logged in.',
   loginDone: '✅ Done! Go back to the website: you are logged in.',
+  loginBackToShop: '✅ Confirmed. Return to the shop tab you started from, or tap below to open the shop in Telegram.',
   loginAskConfirm: 'Tap ✅ Log me in on the message above to continue.',
   loginDeclined: 'Okay, nobody was logged in. If this was not you, you can ignore it.',
   loginExpired: 'This login request has expired. Please start again on the website.',
@@ -157,6 +158,12 @@ const STATUS_ICON: Record<string, string> = {
 const COMMANDS = BOT_COMMANDS;
 
 const origin = (deps: AppDeps) => deps.config.webOrigin[0] ?? '';
+
+/** Opening the shop as a fresh Mini App supplies its own signed Telegram launch data. */
+export function loginReturnUrl(deps: AppDeps): string | undefined {
+  const url = origin(deps);
+  return url.startsWith('https://') ? new URL('/login', url).href : undefined;
+}
 
 const shareKeyboard = {
   keyboard: [[{ text: BOT_TEXT.shareButton, request_contact: true }]],
@@ -545,6 +552,12 @@ async function handleLoginContact(
   }
   if (!owner) kickEvents(deps);
   say(chatId, BOT_TEXT.loginDone, { replyMarkup: removeKeyboard });
+  const returnUrl = loginReturnUrl(deps);
+  if (returnUrl) {
+    say(chatId, BOT_TEXT.loginBackToShop, {
+      replyMarkup: { inline_keyboard: [[{ text: '🛒 Back to shop', web_app: { url: returnUrl } }]] },
+    });
+  }
 }
 
 class LoginRequestGone extends Error {}

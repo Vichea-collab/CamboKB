@@ -102,6 +102,9 @@ describe('Continue with Telegram (login by deep link)', () => {
 
   describe('a linked account', () => {
     it('is asked to confirm in the bot, then logged in; the tap is what makes the request verified', async () => {
+      ctx = await createTestApp({
+        config: { ...ctx.deps.config, webOrigin: ['https://shop.example.com', WEB_ORIGIN] },
+      });
       const user = await createUser(ctx.prisma, { phone: '+85512345678', telegramUserId: 777, name: 'Dara Sok' });
       const { agent, requestId, token, res } = await startLogin(ctx);
 
@@ -117,7 +120,10 @@ describe('Continue with Telegram (login by deep link)', () => {
       expect((await complete(agent, requestId)).status).toBe(409);
 
       const confirmed = await tap(ctx, requestId, 'y', 777);
-      expect(confirmed.body.outcome).toBe('confirmed');
+      expect(confirmed.body).toMatchObject({
+        outcome: 'confirmed',
+        returnUrl: 'https://shop.example.com/login',
+      });
       expect((await statusOf(agent, requestId)).status).toBe('VERIFIED');
 
       const done = await complete(agent, requestId);
@@ -247,13 +253,17 @@ describe('Continue with Telegram (login by deep link)', () => {
 
   describe('an account that is not linked to Telegram yet', () => {
     it('links the account whose phone is shared, then logs in (no confirm button needed)', async () => {
+      ctx = await createTestApp({
+        config: { ...ctx.deps.config, webOrigin: ['https://shop.example.com', WEB_ORIGIN] },
+      });
       const user = await createUser(ctx.prisma, { phone: '+85512345678', name: 'Admin-made' });
       const { agent, requestId, token } = await startLogin(ctx);
       await sendStart(ctx, 777, token);
       expect(JSON.stringify(said.at(-1)?.replyMarkup)).toContain('request_contact');
       expect(lastText()).toContain('Chrome on Android');
       await sendContact(ctx, 777, '85512345678');
-      expect(lastText()).toMatch(/logged in/);
+      expect(said.at(-2)?.replyMarkup).toEqual({ remove_keyboard: true });
+      expect(markupOf(said.at(-1))).toContain('"web_app":{"url":"https://shop.example.com/login"}');
       expect((await statusOf(agent, requestId)).status).toBe('VERIFIED');
       const done = await complete(agent, requestId);
       expect(done.status).toBe(200);

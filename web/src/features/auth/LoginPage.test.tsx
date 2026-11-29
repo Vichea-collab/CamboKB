@@ -141,4 +141,29 @@ describe('Inside Telegram (Mini App)', () => {
     expect(await screen.findByRole('button', { name: 'Continue with Telegram' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
+
+  it('shows the code before opening the bot and dismisses the Mini App on the chat link tap', async () => {
+    const openTelegramLink = vi.fn();
+    const close = vi.fn();
+    const deepLink = 'https://t.me/Cambo_KB_Bot?start=abc';
+    vi.stubGlobal('Telegram', { WebApp: { openTelegramLink, close } });
+    try {
+      serve({
+        '/auth/telegram/webapp': () => {
+          throw new ApiError(401, 'TELEGRAM_NOT_LINKED', 'not linked');
+        },
+        '/auth/telegram/start': () => ({ requestId: RID, deepLink, matchCode: '47' }),
+      });
+      renderAt('/login');
+      await userEvent.click(await screen.findByRole('button', { name: 'Continue with Telegram' }));
+      expect(await screen.findByText('47')).toBeInTheDocument();
+      expect(openTelegramLink).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole('link', { name: 'Open bot chat' }));
+      expect(openTelegramLink).toHaveBeenCalledWith(deepLink);
+      expect(close).toHaveBeenCalledOnce();
+      expect(openTelegramLink.mock.invocationCallOrder[0]).toBeLessThan(close.mock.invocationCallOrder[0]!);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

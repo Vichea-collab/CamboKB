@@ -90,7 +90,7 @@ describe('footer', () => {
     for (const name of ['Contact', 'Delivery', 'Warranty & returns', 'Privacy']) {
       expect(await screen.findByRole('link', { name })).toBeInTheDocument();
     }
-    expect(screen.getByRole('link', { name: '087 522 210' })).toHaveAttribute('href', 'tel:+85587522210');
+    expect(screen.getByRole('link', { name: 'Call us 087 522 210' })).toHaveAttribute('href', 'tel:+85587522210');
   });
 
   it('offers a Telegram button (a leading @ is ignored) and hides it when not set', async () => {
@@ -101,7 +101,7 @@ describe('footer', () => {
     );
     unmount();
     renderPage(<Footer />, store({ phone: '087 522 210' }));
-    await screen.findByRole('link', { name: '087 522 210' });
+    await screen.findByRole('link', { name: 'Call us 087 522 210' });
     expect(screen.queryByRole('link', { name: 'Message us on Telegram' })).not.toBeInTheDocument();
   });
 

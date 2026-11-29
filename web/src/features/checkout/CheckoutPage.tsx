@@ -18,10 +18,8 @@ import { PhoneInput } from '../../shared/ui/PhoneInput';
 import { useQuote, type QuoteInput } from './useQuote';
 import { api, ApiError, isApiError } from '../../shared/lib/api';
 import { useMe } from '../auth/auth';
-import { useTelegramVerification } from '../auth/useTelegramVerification';
 import { useCartProducts } from '../catalog/api';
 import { t } from '../../shared/lib/strings';
-import { canShareLocationInTelegram } from '../../shared/lib/telegram';
 import type { Order } from '../../shared/lib/types';
 import { useDocumentTitle } from '../../shared/lib/useDocumentTitle';
 import { useCart } from '../cart/cart-store';
@@ -37,7 +35,6 @@ type Service = QuoteInput['deliveryService'];
 type Profile = {
   defaultAddress: {
     region: Region;
-    addressLine: string;
     lat: number | null;
     lng: number | null;
   } | null;
@@ -55,7 +52,6 @@ export default function Checkout() {
   const [region, setRegion] = useState<Region>('PHNOM_PENH');
   const [service, setService] = useState<Service>('GRAB');
   const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
-  const [address, setAddress] = useState('');
   const [note, setNote] = useState('');
   const [promoDraft, setPromoDraft] = useState('');
   const [promo, setPromo] = useState<string>();
@@ -75,7 +71,6 @@ export default function Checkout() {
     if (a) {
       setRegion(a.region);
       if (a.region === 'PROVINCE') setService('VET');
-      setAddress(a.addressLine);
       if (a.lat !== null && a.lng !== null) setPin({ lat: a.lat, lng: a.lng });
     }
   }, [me.data, profile.data]);
@@ -83,7 +78,10 @@ export default function Checkout() {
   const store = useStore();
   const khqrAvailable = store.data?.payments?.khqr ?? false;
   const chooseRegion = (r: Region) => {
+    if (r === region) return;
     setRegion(r);
+    setPin(null);
+    setLocError(undefined);
     if (r === 'PROVINCE' && service === 'GRAB') setService('VET');
   };
   const codAvailable = region === 'PHNOM_PENH';
@@ -96,7 +94,7 @@ export default function Checkout() {
     items: cartItems,
     region,
     deliveryService: service,
-    pin: region === 'PHNOM_PENH' ? pin : null,
+    pin,
     promoCode: promo,
   };
   const quote = useQuote(quoteInput);
@@ -146,29 +144,21 @@ export default function Checkout() {
       { enableHighAccuracy: true, timeout: 10_000 },
     );
   };
-  const onPin = useCallback((p: { lat: number; lng: number }) => setPin(p), []);
-
-  // Or share it from the phone's Telegram: the bot sends the location back and the pin follows it.
-  const tgLocation = useTelegramVerification('SHARE_LOCATION');
-  const telegramShare = canShareLocationInTelegram();
-  const sharedLocation = tgLocation.status === 'verified' ? tgLocation.location : undefined;
-  useEffect(() => {
-    if (sharedLocation) setPin(sharedLocation);
-  }, [sharedLocation]);
+  const onPin = useCallback((p: { lat: number; lng: number }) => {
+    setPin(p);
+    setLocError(undefined);
+  }, []);
 
   const { submit, placing, error } = usePlaceOrder();
 
   if (cartItems.length === 0 && !placing) return <Navigate to="/" replace />;
 
-  // Grab is priced by distance and the driver needs a point on the map: a typed address alone is not enough.
-  const pinMissing = region === 'PHNOM_PENH' && service === 'GRAB' && !pin;
   const canSubmit =
-    !pinMissing &&
+    Boolean(pin) &&
     Boolean(quote.data) &&
-    !quote.isFetching &&
+    !quote.isUpdating &&
     name.trim() &&
     phone.trim() &&
-    address.trim() &&
     !placing &&
     (payment === 'COD' ? codAvailable : khqrAvailable);
   /** An amount, a grey block while it is being worked out, or a dash when it could not be. */
@@ -187,7 +177,6 @@ export default function Checkout() {
       ...quoteInput,
       contactName: name.trim(),
       contactPhone: phone,
-      addressLine: address.trim(),
       note: note.trim() || undefined,
       paymentMethod: payment,
     });
@@ -257,7 +246,7 @@ export default function Checkout() {
             </div>
           </Section>
 
-          <Section step={2} title={t.checkout.delivery} done={Boolean(address.trim())}>
+          <Section step={2} title={t.checkout.delivery} done={Boolean(pin)}>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field id="region" label={t.checkout.region}>
                 <Select
@@ -287,85 +276,31 @@ export default function Checkout() {
                 />
               </Field>
             </div>
-            {region === 'PHNOM_PENH' && (
-              <div className="mt-4 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm text-muted">{t.checkout.pinHelp}</p>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={locate}
-                      disabled={locating}
-                      className="btn-ghost btn-sm"
-                    >
-                      📍 {locating ? t.checkout.locating : t.checkout.useLocation}
-                    </button>
-                    {telegramShare && (
-                      <button
-                        type="button"
-                        onClick={() => void tgLocation.start()}
-                        disabled={tgLocation.status === 'starting' || tgLocation.status === 'waiting'}
-                        className="btn-ghost btn-sm"
-                      >
-                        ✈️ {tgLocation.status === 'waiting' ? t.checkout.shareWaiting : t.checkout.shareTelegram}
-                      </button>
-                    )}
-                  </div>
-                </div>
-                {!telegramShare && <p className="text-sm text-muted">{t.checkout.shareDesktopHint}</p>}
-                {telegramShare && tgLocation.status === 'waiting' && (
-                  <p className="text-sm text-muted" aria-live="polite">
-                    {t.checkout.shareHelp}{' '}
-                    {tgLocation.deepLink && (
-                      <a className="link" href={tgLocation.deepLink} target="_blank" rel="noopener noreferrer">
-                        {t.checkout.shareOpen}
-                      </a>
-                    )}
-                  </p>
-                )}
-                {tgLocation.status === 'verified' && sharedLocation && (
-                  <p className="text-sm text-green" role="status">
-                    ✓ {t.checkout.shareReceived}
-                  </p>
-                )}
-                {(tgLocation.status === 'expired' || tgLocation.status === 'error') && (
-                  <p className="text-sm text-danger" role="alert">
-                    {tgLocation.status === 'expired' ? t.checkout.shareExpired : t.checkout.shareError}
-                  </p>
-                )}
-                {locError && <p className="text-sm text-danger">{locError}</p>}
-                {pinMissing && (
-                  <p className="text-sm font-semibold text-yellow" role="status">
-                    {t.checkout.pinRequired}
-                  </p>
-                )}
-                <Suspense
-                  fallback={<Bone className="h-56 w-full rounded-xl sm:h-64" />}
+            <div className="mt-4 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm text-muted">{t.checkout.pinHelp}</p>
+                <button
+                  type="button"
+                  onClick={locate}
+                  disabled={locating}
+                  className="btn-ghost btn-sm"
                 >
-                  <MapPicker
-                    value={pin}
-                    fallback={DEFAULT_DELIVERY_SETTINGS.store}
-                    onChange={onPin}
-                  />
-                </Suspense>
-                {quote.data?.distanceKm != null && (
-                  <p className="text-xs text-muted">{t.checkout.distance(quote.data.distanceKm)}</p>
-                )}
+                  📍 {locating ? t.checkout.locating : t.checkout.useLocation}
+                </button>
               </div>
-            )}
-            <div className="mt-4">
-              <Field id="address" label={t.checkout.address}>
-                <textarea
-                  id="address"
-                  rows={2}
-                  className="field resize-none"
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  placeholder={t.checkout.addressPlaceholder}
-                  maxLength={500}
-                  required
-                />
-              </Field>
+              {locError ? (
+                <p className="text-sm text-danger" role="alert">{locError}</p>
+              ) : !pin && (
+                <p className="text-sm font-semibold text-yellow" role="status">
+                  {t.checkout.pinRequired}
+                </p>
+              )}
+              <Suspense fallback={<Bone className="h-56 w-full rounded-xl sm:h-64" />}>
+                <MapPicker value={pin} fallback={DEFAULT_DELIVERY_SETTINGS.store} onChange={onPin} />
+              </Suspense>
+              {quote.data?.distanceKm != null && (
+                <p className="text-xs text-muted">{t.checkout.distance(quote.data.distanceKm)}</p>
+              )}
             </div>
             <div className="mt-4">
               <Field id="note" label={t.checkout.note}>
@@ -374,6 +309,7 @@ export default function Checkout() {
                   className="field"
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
+                  placeholder={t.checkout.notePlaceholder}
                   maxLength={500}
                 />
               </Field>
@@ -481,7 +417,7 @@ export default function Checkout() {
               <div className="flex items-baseline justify-between pt-2">
                 <dt className="text-base font-bold">{t.checkout.total}</dt>
                 <dd
-                  className={`font-display text-2xl font-bold tabular-nums ${quote.isFetching ? 'opacity-60' : ''}`}
+                  className={`font-display text-2xl font-bold tabular-nums ${quote.isUpdating ? 'opacity-60' : ''}`}
                 >
                   {amount(quote.data?.totalCents, 'w-24')}
                 </dd>

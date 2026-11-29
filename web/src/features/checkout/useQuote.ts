@@ -19,11 +19,12 @@ export function useQuote(input: QuoteInput) {
     const id = setTimeout(() => setDebounced(key), 300);
     return () => clearTimeout(id);
   }, [key]);
-  return useQuery({
+  const quote = useQuery({
     queryKey: ['quote', debounced],
     queryFn: () => api<Quote>('/checkout/quote', { method: 'POST', body: JSON.parse(debounced) as QuoteInput }),
     enabled: input.items.length > 0,
     placeholderData: (prev) => prev,
     staleTime: 15_000,
   });
+  return { ...quote, isUpdating: key !== debounced || quote.isFetching };
 }

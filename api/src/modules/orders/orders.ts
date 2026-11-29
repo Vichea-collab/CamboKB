@@ -144,7 +144,7 @@ export async function createOrder(
             contactPhone: input.contactPhone,
             region: input.region,
             deliveryService: input.deliveryService,
-            addressLine: input.addressLine,
+            addressLine: input.addressLine ?? 'Delivery map pin',
             lat: input.pin?.lat ?? null,
             lng: input.pin?.lng ?? null,
             distanceKm: q.distanceKm,
