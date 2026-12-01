@@ -54,7 +54,7 @@ function PriceForm({ min, max, onApply, onClose }: Props & { onClose: () => void
         apply(from, to);
       }}
     >
-      <div className="flex flex-wrap gap-2" role="group" aria-label={t.home.price}>
+      <div className="mt-1 flex flex-wrap gap-2" role="group" aria-label={t.home.price}>
         {PRESETS.map((p) => {
           const on = p.min === min && p.max === max;
           return (
@@ -112,7 +112,7 @@ function PriceForm({ min, max, onApply, onClose }: Props & { onClose: () => void
 }
 
 /**
- * A "Price" button next to Sort. On phones it opens a bottom sheet; on desktop a small panel under the button.
+ * A "Price" button in the filter bar. On phones it opens a bottom sheet; on desktop a small panel under the button.
  * The range lives in the address bar (?min=10&max=50), so results can be shared and back/forward works.
  */
 export function PriceFilter(props: Props) {

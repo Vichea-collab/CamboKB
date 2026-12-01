@@ -6,6 +6,8 @@ import type {
   OrderButtonRequest,
   OrderSnapshot,
   OrderStatus,
+  TelegramLanguageReply,
+  TelegramLanguageRequest,
   TelegramUpdateInput,
 } from '@cambo/shared';
 import pg from 'pg';
@@ -117,10 +119,22 @@ export class FakeApiClient implements ApiClient {
   forbid = false;
   loginCalls: LoginConfirmRequest[] = [];
   loginReply: LoginConfirmReply = { outcome: 'confirmed', text: 'Done' };
+  languageCalls: TelegramLanguageRequest[] = [];
+  languageReply: TelegramLanguageReply | null = null;
   async loginConfirm(body: LoginConfirmRequest) {
     this.loginCalls.push(body);
     if (this.down) throw new ApiError(0, 'API_UNREACHABLE', 'down');
     return this.loginReply;
+  }
+  async setTelegramLanguage(body: TelegramLanguageRequest) {
+    this.languageCalls.push(body);
+    if (this.down) throw new ApiError(0, 'API_UNREACHABLE', 'down');
+    return (
+      this.languageReply ?? {
+        lang: body.lang,
+        text: body.lang === 'km' ? '✅ បានប្ដូរភាសាទៅជា ខ្មែរ រួចរាល់។' : '✅ Language set to English.',
+      }
+    );
   }
   async forwardUpdate(update: TelegramUpdateInput) {
     if (this.down) throw new ApiError(0, 'API_UNREACHABLE', 'down');

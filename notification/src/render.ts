@@ -1,4 +1,4 @@
-import { formatPhone, formatUsd, type EventData, type OrderSnapshot } from '@cambo/shared';
+import { formatPhone, formatUsd, type EventData, type Lang, type OrderSnapshot } from '@cambo/shared';
 import { openOrderUrl, statusLine } from './buttons';
 
 /** What the messages say. Pure functions of the event data: easy to read, easy to test. */
@@ -103,53 +103,116 @@ export const payUrl = (webOrigin: string, number: string) =>
 
 export type CustomerKind = 'placed' | 'status' | 'paid' | 'expired' | 'tracking' | 'reminder' | 'refunded';
 
-const STATUS_MESSAGE: Record<string, string> = {
-  CONFIRMED: '👍 Your order {n} is confirmed.',
-  PACKED: '📦 Your order {n} is packed and ready.',
-  SHIPPING: '🚚 Your order {n} is on the way.',
-  DELIVERED: '🎉 Your order {n} was delivered. Thank you for shopping with us!',
-  CANCELLED: '❌ Your order {n} was cancelled. Message us if this is a surprise.',
+const STATUS_MESSAGE: Record<Lang, Record<string, string>> = {
+  en: {
+    CONFIRMED: '👍 Your order {n} is confirmed.',
+    PACKED: '📦 Your order {n} is packed and ready.',
+    SHIPPING: '🚚 Your order {n} is on the way.',
+    DELIVERED: '🎉 Your order {n} was delivered. Thank you for shopping with us!',
+    CANCELLED: '❌ Your order {n} was cancelled. Message us if this is a surprise.',
+  },
+  km: {
+    CONFIRMED: '👍 ការបញ្ជាទិញ {n} របស់អ្នកត្រូវបានបញ្ជាក់។',
+    PACKED: '📦 ការបញ្ជាទិញ {n} របស់អ្នកត្រូវបានវេចខ្ចប់រួចរាល់។',
+    SHIPPING: '🚚 ការបញ្ជាទិញ {n} របស់អ្នកកំពុងដឹកជញ្ជូន។',
+    DELIVERED: '🎉 ការបញ្ជាទិញ {n} របស់អ្នកបានដឹកដល់ហើយ។ សូមអរគុណសម្រាប់ការទិញទំនិញ!',
+    CANCELLED: '❌ ការបញ្ជាទិញ {n} របស់អ្នកត្រូវបានបោះបង់។ សូមផ្ញើសារមកយើងបើមានចម្ងល់។',
+  },
+};
+
+const CUSTOMER_TEXT: Record<
+  Lang,
+  {
+    placedKhqr: string;
+    placed: string;
+    paid: string;
+    refunded: string;
+    expired: string;
+    reminder: string;
+    tracking: string;
+    fallbackStatus: string;
+    moreItems: (n: number) => string;
+    minute: (n: number) => string;
+    orderAgainBtn: string;
+    payNowBtn: string;
+    viewOrderBtn: string;
+  }
+> = {
+  en: {
+    placedKhqr:
+      '🧾 We received your order {n}. Pay {total} with KHQR within {hold} minutes to confirm it.',
+    placed: '✅ We received your order {n}. Total {total}. We will confirm it shortly.',
+    paid: '💳 Payment received for order {n} ({total}). Your order is confirmed.',
+    refunded:
+      '💸 We sent back {total} for your cancelled order {n}. It should reach your bank account shortly. Message us if it does not arrive.',
+    expired:
+      "⏰ Order {n} expired because it wasn't paid within {hold} minutes. You can order again any time.",
+    reminder:
+      '⏳ Order {n} is still waiting for payment. Pay {total} with KHQR within {mins}, or the order will be cancelled.',
+    tracking:
+      "📮 Tracking number for order {n}: {tracking} ({carrier}). Use it on the carrier's app or website to follow your parcel.",
+    fallbackStatus: '📌 Your order {n} is now {status}.',
+    moreItems: (n) => `• and ${n} more`,
+    minute: (n) => `${n} ${n === 1 ? 'minute' : 'minutes'}`,
+    orderAgainBtn: '🛒 Order again',
+    payNowBtn: '💳 Pay now',
+    viewOrderBtn: '📦 View my order',
+  },
+  km: {
+    placedKhqr:
+      '🧾 យើងបានទទួលការបញ្ជាទិញ {n}។ សូមបង់ប្រាក់ {total} តាម KHQR ក្នុងរយៈពេល {hold} នាទី ដើម្បីបញ្ជាក់។',
+    placed: '✅ យើងបានទទួលការបញ្ជាទិញ {n}។ សរុប {total}។ យើងនឹងបញ្ជាក់ជូនក្នុងពេលឆាប់ៗ។',
+    paid: '💳 បានទទួលការបង់ប្រាក់សម្រាប់ការបញ្ជាទិញ {n} ({total})។ ការបញ្ជាទិញរបស់អ្នកត្រូវបានបញ្ជាក់។',
+    refunded:
+      '💸 យើងបានផ្ញើប្រាក់ {total} ត្រឡប់វិញសម្រាប់ការបញ្ជាទិញដែលបានបោះបង់ {n}។ ប្រាក់នឹងចូលគណនីធនាគាររបស់អ្នកក្នុងពេលឆាប់ៗ។',
+    expired:
+      '⏰ ការបញ្ជាទិញ {n} បានផុតកំណត់ដោយសារមិនបានបង់ប្រាក់ក្នុងរយៈពេល {hold} នាទី។ អ្នកអាចបញ្ជាទិញម្ដងទៀតបានគ្រប់ពេល។',
+    reminder:
+      '⏳ ការបញ្ជាទិញ {n} កំពុងរង់ចាំការបង់ប្រាក់។ សូមបង់ប្រាក់ {total} តាម KHQR ក្នុងរយៈពេល {mins} បើមិនដូច្នោះទេការបញ្ជាទិញនឹងត្រូវបោះបង់។',
+    tracking:
+      '📮 លេខតាមដានសម្រាប់ការបញ្ជាទិញ {n}៖ {tracking} ({carrier})។ ប្រើវាលើកម្មវិធី ឬគេហទំព័រដឹកជញ្ជូនដើម្បីតាមដានកញ្ចប់។',
+    fallbackStatus: '📌 ការបញ្ជាទិញ {n} របស់អ្នកឥឡូវនេះគឺ {status}។',
+    moreItems: (n) => `• និង ${n} មុខទៀត`,
+    minute: (n) => `${n} នាទី`,
+    orderAgainBtn: '🛒 បញ្ជាទិញម្ដងទៀត',
+    payNowBtn: '💳 បង់ប្រាក់ឥឡូវនេះ',
+    viewOrderBtn: '📦 មើលការបញ្ជាទិញរបស់ខ្ញុំ',
+  },
 };
 
 const ITEMS_SHOWN = 5;
 /** What was ordered, a few lines at most. Plain text: customer messages are not HTML. */
-const itemLines = (o: OrderSnapshot) => [
+const itemLines = (o: OrderSnapshot, lang: Lang) => [
   ...o.items.slice(0, ITEMS_SHOWN).map((i) => `• ${i.quantity} × ${i.name}`),
-  ...(o.items.length > ITEMS_SHOWN ? [`• and ${o.items.length - ITEMS_SHOWN} more`] : []),
+  ...(o.items.length > ITEMS_SHOWN ? [CUSTOMER_TEXT[lang].moreItems(o.items.length - ITEMS_SHOWN)] : []),
 ];
 
 /** The customer's message for one thing that happened to their order. Internal admin notes are never included. */
 export function customerMessage(
   kind: CustomerKind,
   o: OrderSnapshot,
-  ctx: { webOrigin: string; holdMinutes?: number; minutesLeft?: number },
+  ctx: { webOrigin: string; lang?: Lang; holdMinutes?: number; minutesLeft?: number },
 ): string {
+  const lang: Lang = ctx.lang ?? 'en';
+  const c = CUSTOMER_TEXT[lang];
   let text: string;
   if (kind === 'placed') {
-    text = awaitingKhqr(o)
-      ? '🧾 We received your order {n}. Pay {total} with KHQR within {hold} minutes to confirm it.'
-      : '✅ We received your order {n}. Total {total}. We will confirm it shortly.';
-  } else if (kind === 'paid')
-    text = '💳 Payment received for order {n} ({total}). Your order is confirmed.';
-  else if (kind === 'refunded')
-    text = '💸 We sent back {total} for your cancelled order {n}. It should reach your bank account shortly. Message us if it does not arrive.';
-  else if (kind === 'expired')
-    text =
-      "⏰ Order {n} expired because it wasn't paid within {hold} minutes. You can order again any time.";
-  else if (kind === 'reminder')
-    text = '⏳ Order {n} is still waiting for payment. Pay {total} with KHQR within {mins}, or the order will be cancelled.';
-  else if (kind === 'tracking')
-    text = "📮 Tracking number for order {n}: {tracking} ({carrier}). Use it on the carrier's app or website to follow your parcel.";
-  else text = STATUS_MESSAGE[o.status] ?? '📌 Your order {n} is now {status}.';
+    text = awaitingKhqr(o) ? c.placedKhqr : c.placed;
+  } else if (kind === 'paid') text = c.paid;
+  else if (kind === 'refunded') text = c.refunded;
+  else if (kind === 'expired') text = c.expired;
+  else if (kind === 'reminder') text = c.reminder;
+  else if (kind === 'tracking') text = c.tracking;
+  else text = STATUS_MESSAGE[lang][o.status] ?? c.fallbackStatus;
   const filled = text
     .replace('{n}', o.number)
     .replace('{total}', formatUsd(o.totalCents))
     .replace('{hold}', String(ctx.holdMinutes ?? 10))
     .replace('{status}', o.status.toLowerCase())
-    .replace('{mins}', `${ctx.minutesLeft ?? 1} ${ctx.minutesLeft === 1 || ctx.minutesLeft === undefined ? 'minute' : 'minutes'}`)
+    .replace('{mins}', c.minute(ctx.minutesLeft ?? 1))
     .replace('{tracking}', o.trackingNumber ?? '')
     .replace('{carrier}', SERVICE[o.deliveryService]);
-  const body = kind === 'placed' ? [filled, '', ...itemLines(o)].join('\n') : filled;
+  const body = kind === 'placed' ? [filled, '', ...itemLines(o, lang)].join('\n') : filled;
   // With the button (https) the link would only repeat it.
   return canOpenInTelegram(ctx.webOrigin)
     ? body
@@ -157,14 +220,20 @@ export function customerMessage(
 }
 
 /** The button under a customer's message: opens their order (or the shop, after an expired order) as a Mini App. */
-export function customerKeyboard(kind: CustomerKind, o: OrderSnapshot, webOrigin: string) {
+export function customerKeyboard(
+  kind: CustomerKind,
+  o: OrderSnapshot,
+  webOrigin: string,
+  lang: Lang = 'en',
+) {
   if (!canOpenInTelegram(webOrigin)) return undefined;
+  const c = CUSTOMER_TEXT[lang];
   const button =
     kind === 'expired'
-      ? { text: '🛒 Order again', web_app: { url: webOrigin } }
+      ? { text: c.orderAgainBtn, web_app: { url: webOrigin } }
       : kind === 'reminder' || (kind === 'placed' && awaitingKhqr(o))
-        ? { text: '💳 Pay now', web_app: { url: payUrl(webOrigin, o.number) } }
-        : { text: '📦 View my order', web_app: { url: orderUrl(webOrigin, o.number) } };
+        ? { text: c.payNowBtn, web_app: { url: payUrl(webOrigin, o.number) } }
+        : { text: c.viewOrderBtn, web_app: { url: orderUrl(webOrigin, o.number) } };
   return { inline_keyboard: [[button]] };
 }
 

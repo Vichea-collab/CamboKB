@@ -3,6 +3,7 @@ import {
   eventEnvelopeSchema,
   type EventData,
   type EventType,
+  type Lang,
   type OrderSnapshot,
 } from '@cambo/shared';
 import type pg from 'pg';
@@ -58,14 +59,15 @@ export function messagesFor<T extends NotificationEvent>(
     chatId: string | null,
     o: OrderSnapshot,
     kind: CustomerKind,
+    lang: Lang = 'en',
     holdMinutes?: number,
     minutesLeft?: number,
   ) => {
     if (chatId)
       out.push({
         chatId,
-        text: customerMessage(kind, o, { webOrigin: config.webOrigin, holdMinutes, minutesLeft }),
-        replyMarkup: customerKeyboard(kind, o, config.webOrigin),
+        text: customerMessage(kind, o, { webOrigin: config.webOrigin, lang, holdMinutes, minutesLeft }),
+        replyMarkup: customerKeyboard(kind, o, config.webOrigin, lang),
         dedupeKey: `order:${o.id}:customer:${kind === 'status' ? o.status : kind === 'tracking' ? `tracking:${o.trackingNumber}` : kind}`,
       });
   };
@@ -111,13 +113,13 @@ export function messagesFor<T extends NotificationEvent>(
   switch (type) {
     case 'order.placed': {
       const d = data as EventData<'order.placed'>;
-      customer(d.customerChatId, d.order, 'placed', d.holdMinutes);
+      customer(d.customerChatId, d.order, 'placed', d.customerLang, d.holdMinutes);
       if (!awaiting(d.order)) announce(d.order, d.adminAlerts);
       break;
     }
     case 'order.status_changed': {
       const d = data as EventData<'order.status_changed'>;
-      customer(d.customerChatId, d.order, 'status');
+      customer(d.customerChatId, d.order, 'status', d.customerLang);
       // A KHQR order the shop confirmed by hand was not announced when it was placed.
       if (d.order.status === 'CONFIRMED' && d.order.payment?.method === 'KHQR') announce(d.order, d.adminAlerts);
       correct(d.order);
@@ -131,12 +133,12 @@ export function messagesFor<T extends NotificationEvent>(
     }
     case 'order.tracking_set': {
       const d = data as EventData<'order.tracking_set'>;
-      customer(d.customerChatId, d.order, 'tracking');
+      customer(d.customerChatId, d.order, 'tracking', d.customerLang);
       break;
     }
     case 'payment.confirmed': {
       const d = data as EventData<'payment.confirmed'>;
-      customer(d.customerChatId, d.order, 'paid');
+      customer(d.customerChatId, d.order, 'paid', d.customerLang);
       announce(d.order, d.adminAlerts);
       admin(
         {
@@ -152,12 +154,12 @@ export function messagesFor<T extends NotificationEvent>(
     }
     case 'payment.reminder': {
       const d = data as EventData<'payment.reminder'>;
-      customer(d.customerChatId, d.order, 'reminder', undefined, d.minutesLeft);
+      customer(d.customerChatId, d.order, 'reminder', d.customerLang, undefined, d.minutesLeft);
       break;
     }
     case 'payment.refunded': {
       const d = data as EventData<'payment.refunded'>;
-      customer(d.customerChatId, d.order, 'refunded');
+      customer(d.customerChatId, d.order, 'refunded', d.customerLang);
       admin(
         { text: refundedAlert(d.order), dedupeKey: `order:${d.order.id}:admin:refunded` },
         d.adminAlerts,
@@ -167,7 +169,7 @@ export function messagesFor<T extends NotificationEvent>(
     }
     case 'payment.expired': {
       const d = data as EventData<'payment.expired'>;
-      customer(d.customerChatId, d.order, 'expired', d.holdMinutes);
+      customer(d.customerChatId, d.order, 'expired', d.customerLang, d.holdMinutes);
       correct(d.order);
       break;
     }

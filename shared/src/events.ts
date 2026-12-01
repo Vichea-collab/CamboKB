@@ -51,6 +51,10 @@ const chat = z
   .regex(/^-?\d+$/)
   .nullable();
 
+/** Supported customer languages (website and Telegram bot). */
+export const langSchema = z.enum(['en', 'km']);
+export type Lang = z.infer<typeof langSchema>;
+
 export const eventDataSchemas = {
   // -> report
   'order.snapshot': orderSnapshotSchema,
@@ -58,36 +62,46 @@ export const eventDataSchemas = {
   'order.placed': z.object({
     order: orderSnapshotSchema,
     customerChatId: chat,
+    customerLang: langSchema.default('en'),
     adminAlerts: z.boolean(),
     holdMinutes: z.number().int().positive(),
   }),
   'order.status_changed': z.object({
     order: orderSnapshotSchema,
     customerChatId: chat,
+    customerLang: langSchema.default('en'),
     /** Whether the owner's group is told (a cancellation). Older queued events lack it. */
     adminAlerts: z.boolean().default(false),
   }),
-  'order.tracking_set': z.object({ order: orderSnapshotSchema, customerChatId: chat }),
+  'order.tracking_set': z.object({
+    order: orderSnapshotSchema,
+    customerChatId: chat,
+    customerLang: langSchema.default('en'),
+  }),
   'payment.confirmed': z.object({
     order: orderSnapshotSchema,
     customerChatId: chat,
+    customerLang: langSchema.default('en'),
     adminAlerts: z.boolean(),
   }),
   /** The shop sent a paid-then-cancelled order's money back (marked refunded by hand). */
   'payment.refunded': z.object({
     order: orderSnapshotSchema,
     customerChatId: chat,
+    customerLang: langSchema.default('en'),
     adminAlerts: z.boolean().default(false),
   }),
   'payment.reminder': z.object({
     order: orderSnapshotSchema,
     customerChatId: chat,
+    customerLang: langSchema.default('en'),
     /** Whole minutes left to pay, at least 1. */
     minutesLeft: z.number().int().min(1).max(60),
   }),
   'payment.expired': z.object({
     order: orderSnapshotSchema,
     customerChatId: chat,
+    customerLang: langSchema.default('en'),
     holdMinutes: z.number().int().positive(),
   }),
   /** Yesterday's numbers and what waits to be done, sent to the owner each morning. */
@@ -236,9 +250,22 @@ export const loginConfirmReplySchema = z.object({
 });
 export type LoginConfirmReply = z.infer<typeof loginConfirmReplySchema>;
 
+/** Someone tapped a language button in Telegram. */
+export const telegramLanguageRequestSchema = z.object({
+  telegramUserId: z.number(),
+  lang: langSchema,
+});
+export type TelegramLanguageRequest = z.infer<typeof telegramLanguageRequestSchema>;
+export const telegramLanguageReplySchema = z.object({
+  lang: langSchema,
+  text: z.string(),
+});
+export type TelegramLanguageReply = z.infer<typeof telegramLanguageReplySchema>;
+
 /** The "/" menu of the bot. The api writes the /help text from it; the notification service registers it with Telegram. */
 export const BOT_COMMANDS = [
   { command: 'shop', description: 'Open the store' },
   { command: 'orders', description: 'See my latest orders' },
+  { command: 'language', description: 'Switch language (English / ខ្មែរ)' },
   { command: 'help', description: 'What this bot can do' },
 ] as const;

@@ -2,11 +2,14 @@ import { serviceFetch } from '@cambo/service-kit';
 import {
   botReplySchema,
   loginConfirmReplySchema,
+  telegramLanguageReplySchema,
   type BotAction,
   type LoginConfirmReply,
   type LoginConfirmRequest,
   type OrderButtonRequest,
   type OrderStatus,
+  type TelegramLanguageReply,
+  type TelegramLanguageRequest,
   type TelegramUpdateInput,
 } from '@cambo/shared';
 
@@ -28,6 +31,8 @@ export interface ApiClient {
   forwardUpdate(update: TelegramUpdateInput): Promise<BotAction[]>;
   /** Someone tapped Log me in / Not me under a login message. */
   loginConfirm(body: LoginConfirmRequest): Promise<LoginConfirmReply>;
+  /** Someone tapped a language button under /language. */
+  setTelegramLanguage(body: TelegramLanguageRequest): Promise<TelegramLanguageReply>;
   /** The owner pressed an order button. Throws ApiError (403 not allowed, 404, 409 with the order's real status). */
   changeOrderStatus(
     orderId: string,
@@ -77,6 +82,12 @@ export class HttpApiClient implements ApiClient {
 
   async loginConfirm(body: LoginConfirmRequest) {
     return loginConfirmReplySchema.parse(await this.post('/internal/telegram/login-confirm', body));
+  }
+
+  async setTelegramLanguage(body: TelegramLanguageRequest) {
+    return telegramLanguageReplySchema.parse(
+      await this.post('/internal/telegram/language', body),
+    );
   }
 
   changeOrderStatus(orderId: string, body: OrderButtonRequest) {

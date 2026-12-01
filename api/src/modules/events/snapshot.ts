@@ -1,4 +1,4 @@
-import type { OrderSnapshot } from '@cambo/shared';
+import { langSchema, type Lang, type OrderSnapshot } from '@cambo/shared';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { publishEvent } from './outbox';
 
@@ -15,8 +15,16 @@ const orderForSnapshot = {
 export async function loadSnapshot(
   db: Db,
   orderId: string,
-): Promise<{ order: OrderSnapshot; customerChatId: string | null }> {
+): Promise<{ order: OrderSnapshot; customerChatId: string | null; customerLang: Lang }> {
   const o = await db.order.findUniqueOrThrow({ where: { id: orderId }, include: orderForSnapshot });
+  const pref =
+    !o.user.disabledAt && o.user.telegramUserId !== null
+      ? await db.telegramPreference.findUnique({
+          where: { telegramUserId: o.user.telegramUserId },
+          select: { lang: true },
+        })
+      : null;
+  const parsedLang = langSchema.safeParse(pref?.lang);
   return {
     order: {
       id: o.id,
@@ -49,6 +57,7 @@ export async function loadSnapshot(
     },
     // Disabled customers get no messages.
     customerChatId: o.user.disabledAt ? null : (o.user.telegramChatId?.toString() ?? null),
+    customerLang: parsedLang.success ? parsedLang.data : 'en',
   };
 }
 
@@ -68,82 +77,82 @@ export async function announceSnapshot(db: Db, orderId: string) {
 }
 
 export async function announceOrderPlaced(db: Db, orderId: string, holdMinutes: number) {
-  const { order, customerChatId } = await loadSnapshot(db, orderId);
+  const { order, customerChatId, customerLang } = await loadSnapshot(db, orderId);
   await publishEvent(db, 'order.snapshot', order);
   await publishEvent(
     db,
     'order.placed',
-    { order, customerChatId, adminAlerts: await adminAlertsOn(db), holdMinutes },
+    { order, customerChatId, customerLang, adminAlerts: await adminAlertsOn(db), holdMinutes },
     { dedupeKey: `order:${orderId}:placed` },
   );
 }
 
 /** The status moved (confirmed, packed, shipped, delivered or cancelled). */
 export async function announceStatusChanged(db: Db, orderId: string) {
-  const { order, customerChatId } = await loadSnapshot(db, orderId);
+  const { order, customerChatId, customerLang } = await loadSnapshot(db, orderId);
   await publishEvent(db, 'order.snapshot', order);
   await publishEvent(
     db,
     'order.status_changed',
-    { order, customerChatId, adminAlerts: await adminAlertsOn(db) },
+    { order, customerChatId, customerLang, adminAlerts: await adminAlertsOn(db) },
     { dedupeKey: `order:${orderId}:status:${order.status}` },
   );
 }
 
 /** The shop entered (or changed) the carrier's tracking number: tell the customer. */
 export async function announceTrackingSet(db: Db, orderId: string) {
-  const { order, customerChatId } = await loadSnapshot(db, orderId);
+  const { order, customerChatId, customerLang } = await loadSnapshot(db, orderId);
   await publishEvent(db, 'order.snapshot', order);
   await publishEvent(
     db,
     'order.tracking_set',
-    { order, customerChatId },
+    { order, customerChatId, customerLang },
     { dedupeKey: `order:${orderId}:tracking:${order.trackingNumber}` },
   );
 }
 
 export async function announcePaymentConfirmed(db: Db, orderId: string) {
-  const { order, customerChatId } = await loadSnapshot(db, orderId);
+  const { order, customerChatId, customerLang } = await loadSnapshot(db, orderId);
   await publishEvent(db, 'order.snapshot', order);
   await publishEvent(
     db,
     'payment.confirmed',
-    { order, customerChatId, adminAlerts: await adminAlertsOn(db) },
+    { order, customerChatId, customerLang, adminAlerts: await adminAlertsOn(db) },
     { dedupeKey: `order:${orderId}:paid` },
   );
 }
 
 /** The shop marked a paid-then-cancelled order refunded: tell the customer the money is on its way. */
 export async function announcePaymentRefunded(db: Db, orderId: string) {
-  const { order, customerChatId } = await loadSnapshot(db, orderId);
+  const { order, customerChatId, customerLang } = await loadSnapshot(db, orderId);
   await publishEvent(db, 'order.snapshot', order);
   await publishEvent(
     db,
     'payment.refunded',
-    { order, customerChatId, adminAlerts: await adminAlertsOn(db) },
+    { order, customerChatId, customerLang, adminAlerts: await adminAlertsOn(db) },
     { dedupeKey: `order:${orderId}:refunded` },
   );
 }
 
 /** The payment window is closing: remind the customer (only when they have Telegram). */
 export async function announcePaymentReminder(db: Db, orderId: string, minutesLeft: number) {
-  const { order, customerChatId } = await loadSnapshot(db, orderId);
+  const { order, customerChatId, customerLang } = await loadSnapshot(db, orderId);
   if (!customerChatId) return;
   await publishEvent(
     db,
     'payment.reminder',
-    { order, customerChatId, minutesLeft },
+    { order, customerChatId, customerLang, minutesLeft },
     { dedupeKey: `order:${orderId}:reminder` },
   );
 }
 
 export async function announcePaymentExpired(db: Db, orderId: string, holdMinutes: number) {
-  const { order, customerChatId } = await loadSnapshot(db, orderId);
+  const { order, customerChatId, customerLang } = await loadSnapshot(db, orderId);
   await publishEvent(db, 'order.snapshot', order);
   await publishEvent(
     db,
     'payment.expired',
-    { order, customerChatId, holdMinutes },
+    { order, customerChatId, customerLang, holdMinutes },
     { dedupeKey: `order:${orderId}:expired` },
   );
 }

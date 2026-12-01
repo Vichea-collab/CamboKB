@@ -113,7 +113,54 @@ describe('bot commands (answered by the api, sent by the notification service)',
   it('/help lists the commands and /shop links to the store', async () => {
     const help = (await ask(ctx, '/help'))[0]!.text;
     for (const c of BOT_COMMANDS) expect(help).toContain(`/${c.command}`);
+    expect(help).toContain('/language');
     expect((await ask(ctx, '/shop'))[0]!.text).toContain(WEB_ORIGIN);
+  });
+
+  describe('/language command', () => {
+    it('shows the language picker with inline buttons and persists direct switches', async () => {
+      const [picker] = await ask(ctx, '/language');
+      expect(picker!.text).toContain('Current language: English');
+      expect(picker!.replyMarkup).toEqual({
+        inline_keyboard: [
+          [
+            { text: '✓ 🇬🇧 English', callback_data: 'lang:en' },
+            { text: '🇰🇭 ខ្មែរ', callback_data: 'lang:km' },
+          ],
+        ],
+      });
+
+      const [switched] = await ask(ctx, '/language km');
+      expect(switched!.text).toContain('ខ្មែរ');
+
+      const [helpKm] = await ask(ctx, '/help');
+      for (const c of BOT_COMMANDS) expect(helpKm!.text).toContain(`/${c.command}`);
+      expect(helpKm!.text).toContain('បូត Cambo Keyboard Supply');
+
+      const [pickerKm] = await ask(ctx, '/lang');
+      expect(pickerKm!.replyMarkup).toEqual({
+        inline_keyboard: [
+          [
+            { text: '🇬🇧 English', callback_data: 'lang:en' },
+            { text: '✓ 🇰🇭 ខ្មែរ', callback_data: 'lang:km' },
+          ],
+        ],
+      });
+
+      const [backEn] = await ask(ctx, '/language en');
+      expect(backEn!.text).toContain('English');
+      expect((await ask(ctx, '/help'))[0]!.text).toContain('Cambo Keyboard Supply bot');
+    });
+
+    it('updates language via internal endpoint when a button is tapped', async () => {
+      const res = await request(ctx.app)
+        .post('/internal/telegram/language')
+        .set(INTERNAL_AUTH)
+        .send({ telegramUserId: TG_ID, lang: 'km' });
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ lang: 'km', text: '✅ បានប្ដូរភាសាទៅជា ខ្មែរ រួចរាល់។' });
+      expect((await ask(ctx, '/help'))[0]!.text).toContain('បូត Cambo Keyboard Supply');
+    });
   });
 
   it('/shop opens the store as a Telegram app when the site is on https', async () => {

@@ -141,6 +141,13 @@ model TelegramWebAppHash {
   @@index([expiresAt])
 }
 
+/// Language chosen in Telegram (/language), keyed by Telegram user id so it works before sign-up too.
+model TelegramPreference {
+  telegramUserId BigInt   @id
+  lang           String   @default("en")
+  updatedAt      DateTime @updatedAt
+}
+
 model Address {
   id          String   @id @default(uuid()) @db.Uuid
   userId      String   @db.Uuid

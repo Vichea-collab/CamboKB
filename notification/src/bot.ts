@@ -1,5 +1,5 @@
 import { currentRequestId } from '@cambo/service-kit';
-import { telegramUpdateSchema, type OrderStatus } from '@cambo/shared';
+import { telegramUpdateSchema, type Lang, type OrderStatus } from '@cambo/shared';
 import { ApiError, type ApiClient } from './api-client';
 import {
   BUTTON_PATTERN,
@@ -65,6 +65,8 @@ async function handleButton(deps: BotDeps, cq: TgCallbackQuery): Promise<void> {
       .catch((err) => logger.warn({ err }, 'answerCallbackQuery failed'));
   const login = LOGIN_BUTTON.exec(cq.data ?? '');
   if (login) return handleLoginButton(deps, cq, login[1]!, login[2] as 'y' | 'n', answer);
+  const lang = LANG_BUTTON.exec(cq.data ?? '');
+  if (lang) return handleLanguageButton(deps, cq, lang[1] as Lang, answer);
   const m = BUTTON_PATTERN.exec(cq.data ?? '');
   if (!m) return void (await answer());
 
@@ -143,6 +145,35 @@ async function handleButton(deps: BotDeps, cq: TgCallbackQuery): Promise<void> {
 
 /** "login:<requestId>:y|n", under the message the bot sends when someone opens a login link. */
 const LOGIN_BUTTON = /^login:([0-9a-f-]{36}):([yn])$/;
+/** "lang:en|km", under the /language picker message. */
+const LANG_BUTTON = /^lang:(en|km)$/;
+
+async function handleLanguageButton(
+  deps: BotDeps,
+  cq: TgCallbackQuery,
+  lang: Lang,
+  answer: (text?: string, alert?: boolean) => Promise<void>,
+): Promise<void> {
+  const { api, telegram, logger } = deps;
+  try {
+    const result = await api.setTelegramLanguage({ telegramUserId: cq.from.id, lang });
+    if (cq.message)
+      await telegram
+        .editMessage(cq.message.chat.id, cq.message.message_id, result.text, {
+          replyMarkup: { inline_keyboard: [] },
+        })
+        .catch((err) => logger.debug({ err }, 'could not update the language picker message'));
+    await answer(result.text);
+  } catch (err) {
+    logger.error({ err, lang }, 'Telegram language button failed');
+    await answer(
+      err instanceof ApiError && err.status === 0
+        ? 'The shop is not reachable right now. Try again in a moment.'
+        : 'Something went wrong. Please try again.',
+      true,
+    );
+  }
+}
 
 /**
  * A tap on Log me in / Not me. Anyone may tap in their own chat; the api checks that Telegram's id of the

@@ -38,4 +38,12 @@ describe('admin frame', () => {
     const bar = screen.getAllByRole('navigation', { name: 'Admin' }).find((n) => n.className.includes('fixed'));
     expect(bar).toHaveClass('bottom-bar');
   });
+
+  it('matches the shop header height rule (56px on phones, 64px from sm up)', () => {
+    show();
+    const links = screen.getAllByRole('link', { name: `${t.brand.name} Admin` });
+    links.forEach((l) => expect(l).toHaveClass('h-14', 'sm:h-16'));
+    const header = screen.getByRole('banner');
+    expect(header).toHaveClass('min-h-14', 'sm:min-h-16');
+  });
 });

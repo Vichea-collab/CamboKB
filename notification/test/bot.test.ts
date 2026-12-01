@@ -318,4 +318,25 @@ describe('order buttons in Telegram', () => {
       expect(ctx.api.loginCalls).toEqual([]);
     });
   });
+
+  describe('language buttons', () => {
+    const tap = (data: string, fromId = CUSTOMER) => press(ctx, data, { fromId, chatId: fromId });
+
+    it('saves the chosen language through the api, updates the message, and answers the tap', async () => {
+      expect((await tap('lang:km')).status).toBe(200);
+      expect(ctx.api.languageCalls).toEqual([{ telegramUserId: CUSTOMER, lang: 'km' }]);
+      expect(ctx.telegram.answers.at(-1)).toMatchObject({ text: '✅ បានប្ដូរភាសាទៅជា ខ្មែរ រួចរាល់។' });
+      expect(ctx.telegram.updated.at(-1)).toMatchObject({
+        chatId: CUSTOMER,
+        text: '✅ បានប្ដូរភាសាទៅជា ខ្មែរ រួចរាល់។',
+        opts: { replyMarkup: { inline_keyboard: [] } },
+      });
+    });
+
+    it('answers with an alert if the api is unreachable', async () => {
+      ctx.api.down = true;
+      await tap('lang:en');
+      expect(ctx.telegram.answers.at(-1)).toMatchObject({ alert: true });
+    });
+  });
 });

@@ -1,5 +1,5 @@
 import { Search, SearchX, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useFocusSearch } from './useFocusSearch';
 import { t } from '../../shared/lib/strings';
@@ -8,12 +8,10 @@ import { useDocumentTitle } from '../../shared/lib/useDocumentTitle';
 import { useAddToCart } from '../cart/useAddToCart';
 import { useBanners, useCategories, useProducts } from './api';
 import { BannerCarousel, BannerSkeleton } from './BannerCarousel';
-import { FilterBar, FilterBarSkeleton, type SortKey } from './FilterBar';
+import { FilterBar, FilterBarSkeleton } from './FilterBar';
 import { cleanDollars } from './PriceFilter';
 import { ProductCard, ProductCardSkeleton } from './ProductCard';
 import { ProductGrid } from './ProductGrid';
-
-const SORTS: SortKey[] = ['featured', 'price-asc', 'price-desc'];
 
 export default function Home() {
   useDocumentTitle();
@@ -22,9 +20,6 @@ export default function Home() {
   const category = params.get('category') ?? '';
   const minPrice = cleanDollars(params.get('min') ?? '');
   const maxPrice = cleanDollars(params.get('max') ?? '');
-  const sort = (
-    SORTS.includes(params.get('sort') as SortKey) ? params.get('sort') : 'featured'
-  ) as SortKey;
   const [draft, setDraft] = useState(q);
   const searchBox = useFocusSearch<HTMLInputElement>();
 
@@ -52,12 +47,7 @@ export default function Home() {
   const products = useProducts({ q, category, minPrice, maxPrice });
   const addToCart = useAddToCart();
 
-  const items = useMemo(() => {
-    const list = products.data?.items ?? [];
-    if (sort === 'price-asc') return [...list].sort((a, b) => a.priceCents - b.priceCents);
-    if (sort === 'price-desc') return [...list].sort((a, b) => b.priceCents - a.priceCents);
-    return list;
-  }, [products.data, sort]);
+  const items = products.data?.items ?? [];
 
   return (
     <div className="space-y-5">
@@ -95,8 +85,6 @@ export default function Home() {
             categories={categories.data}
             category={category}
             onCategory={(s) => update('category', s)}
-            sort={sort}
-            onSort={(s) => update('sort', s === 'featured' ? '' : s)}
             minPrice={minPrice}
             maxPrice={maxPrice}
             onPrice={(min, max) =>

@@ -4,6 +4,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type PointerEvent,
   type WheelEvent,
 } from 'react';
@@ -39,12 +40,22 @@ export function Lightbox({
   onClose: () => void;
 }) {
   const [view, setView] = useState<View>(FLAT);
+  const [dragX, setDragX] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const [peekDir, setPeekDir] = useState<1 | -1 | null>(null);
+  const [slide, setSlide] = useState<{
+    from: Photo;
+    dir: 1 | -1;
+    startX: number;
+    key: number;
+  } | null>(null);
+  const slideSeq = useRef(0);
   const stage = useRef<HTMLDivElement>(null);
   const img = useRef<HTMLImageElement>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<{ dist: number; scale: number } | null>(null);
-  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const drag = useRef<{ x: number; y: number; moved: boolean; axis: 'x' | 'y' | null } | null>(null);
   const lastTap = useRef({ at: 0, x: 0, y: 0 });
   const photo = photos[index]!;
   const many = photos.length > 1;
@@ -76,12 +87,31 @@ export function Lightbox({
       }),
     [limit],
   );
-  /** Change photo and show it unzoomed. */
-  const go = (i: number) => {
+  /** Change photo and show it unzoomed, animating in from the swipe or navigation direction. */
+  const go = (i: number, dirOverride?: 1 | -1, startX = 0) => {
     setView(FLAT);
+    setDragX(0);
+    setDragging(false);
+    setPeekDir(null);
+    if (i === index) return;
+    const dir: 1 | -1 = dirOverride ?? (i > index ? 1 : -1);
+    setSlide({ from: photo, dir, startX, key: ++slideSeq.current });
     onIndex(i);
   };
-  const step = (by: number) => go((index + by + photos.length) % photos.length);
+  const step = (by: number, startX = 0) =>
+    go((index + by + photos.length) % photos.length, by > 0 ? 1 : -1, startX);
+
+  useEffect(() => {
+    if (!slide) return;
+    const id = setTimeout(() => setSlide(null), 280);
+    return () => clearTimeout(id);
+  }, [slide]);
+
+  useEffect(() => {
+    if (dragX !== 0 || !peekDir) return;
+    const id = setTimeout(() => setPeekDir(null), 240);
+    return () => clearTimeout(id);
+  }, [dragX, peekDir]);
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -125,14 +155,17 @@ export function Lightbox({
   };
 
   const down = (e: PointerEvent) => {
-    stage.current!.setPointerCapture(e.pointerId);
+    stage.current!.setPointerCapture?.(e.pointerId);
+    if (slide) setSlide(null);
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.current.size === 2) {
       const [a, b] = [...pointers.current.values()];
       gesture.current = { dist: Math.hypot(a!.x - b!.x, a!.y - b!.y), scale: view.scale };
       drag.current = null;
+      setDragX(0);
+      setDragging(false);
     } else {
-      drag.current = { x: e.clientX, y: e.clientY, moved: false };
+      drag.current = { x: e.clientX, y: e.clientY, moved: false, axis: null };
     }
   };
 
@@ -148,9 +181,21 @@ export function Lightbox({
       const mid = centre({ clientX: (a!.x + b!.x) / 2, clientY: (a!.y + b!.y) / 2 });
       zoomTo(gesture.current.scale * (dist / gesture.current.dist), mid.x, mid.y);
     } else if (drag.current) {
-      if (Math.hypot(e.clientX - drag.current.x, e.clientY - drag.current.y) > 6)
-        drag.current.moved = true;
-      if (view.scale > MIN) setView((v) => limit({ ...v, x: v.x + dx, y: v.y + dy }));
+      const totalDx = e.clientX - drag.current.x;
+      const totalDy = e.clientY - drag.current.y;
+      if (Math.hypot(totalDx, totalDy) > 6) drag.current.moved = true;
+      if (view.scale > MIN) {
+        setView((v) => limit({ ...v, x: v.x + dx, y: v.y + dy }));
+      } else if (many) {
+        if (!drag.current.axis && Math.hypot(totalDx, totalDy) > 8) {
+          drag.current.axis = Math.abs(totalDx) > Math.abs(totalDy) * 1.2 ? 'x' : 'y';
+        }
+        if (drag.current.axis === 'x') {
+          if (!dragging) setDragging(true);
+          setPeekDir(totalDx < 0 ? 1 : totalDx > 0 ? -1 : null);
+          setDragX(totalDx);
+        }
+      }
     }
   };
 
@@ -160,13 +205,15 @@ export function Lightbox({
     if (pointers.current.size < 2) gesture.current = null;
     if (!start || pointers.current.size > 0) return;
     drag.current = null;
+    setDragging(false);
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
     // A swipe on a photo that is not zoomed changes the photo.
     if (view.scale === MIN && many && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-      step(dx < 0 ? 1 : -1);
+      step(dx < 0 ? 1 : -1, dx);
       return;
     }
+    setDragX(0);
     if (start.moved) return;
     // A double tap (or double click) zooms in on the spot, or back out.
     const now = e.timeStamp;
@@ -180,6 +227,8 @@ export function Lightbox({
   };
 
   const zoomed = view.scale > MIN;
+  const activePeek = dragX < 0 ? 1 : dragX > 0 ? -1 : peekDir;
+  const adjacent = many && activePeek ? photos[(index + activePeek + photos.length) % photos.length]! : null;
   const tool =
     'grid size-11 place-items-center rounded-full bg-white/10 text-white backdrop-blur-md transition-colors hover:bg-white/20 disabled:opacity-35 disabled:hover:bg-white/10';
 
@@ -188,7 +237,7 @@ export function Lightbox({
       role="dialog"
       aria-modal="true"
       aria-label={t.product.photoViewer(name)}
-      className="fixed inset-0 z-[70] flex flex-col bg-black/95 text-white motion-safe:animate-[lightbox_.15s_ease-out]"
+      className="fixed inset-0 z-[70] flex flex-col bg-black/95 text-white motion-safe:animate-[lightbox-bg_.22s_ease-out]"
     >
       <div className="flex items-center justify-between gap-3 px-3 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <span className="min-w-12 pl-2 text-sm font-semibold tabular-nums" aria-live="polite">
@@ -236,14 +285,71 @@ export function Lightbox({
 
       <div
         ref={stage}
-        className={`relative min-h-0 flex-1 touch-none select-none overflow-hidden ${zoomed ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'}`}
+        className={`relative min-h-0 flex-1 touch-none select-none overflow-hidden motion-safe:animate-[lightbox-in_.26s_cubic-bezier(.2,.8,.2,1)] ${zoomed ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'}`}
         onWheel={onWheel}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
         onPointerCancel={up}
       >
-        <div className="absolute inset-0">
+        {adjacent && activePeek && !slide && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              transform: `translate3d(calc(${activePeek * 100}% + ${dragX}px), 0, 0)`,
+              transition: dragging ? 'none' : 'transform .22s cubic-bezier(.2,.8,.2,1)',
+            }}
+          >
+            <img
+              src={adjacent.lg}
+              srcSet={`${adjacent.md} 800w, ${adjacent.lg} 1200w`}
+              sizes="100vw"
+              alt=""
+              draggable={false}
+              className="absolute inset-0 size-full object-contain"
+            />
+          </div>
+        )}
+        {slide && (
+          <div
+            key={slide.key}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={
+              {
+                '--lb-start': `${slide.startX}px`,
+                '--lb-to': `${-slide.dir * 100}%`,
+                animation: 'lb-out .24s cubic-bezier(.2,.8,.2,1) both',
+              } as CSSProperties
+            }
+          >
+            <img
+              src={slide.from.lg}
+              srcSet={`${slide.from.md} 800w, ${slide.from.lg} 1200w`}
+              sizes="100vw"
+              alt=""
+              draggable={false}
+              className="absolute inset-0 size-full object-contain"
+            />
+          </div>
+        )}
+        <div
+          className="absolute inset-0"
+          style={
+            {
+              '--lb-from': slide ? `calc(${slide.dir * 100}% + ${slide.startX}px)` : undefined,
+              animation: slide
+                ? `${slide.key % 2 ? 'lb-in-a' : 'lb-in-b'} .24s cubic-bezier(.2,.8,.2,1) both`
+                : undefined,
+              transform: slide ? undefined : `translate3d(${dragX}px, 0, 0)`,
+              transition: dragging || slide ? 'none' : 'transform .22s cubic-bezier(.2,.8,.2,1)',
+            } as CSSProperties
+          }
+          onAnimationEnd={(e) => {
+            if (e.target === e.currentTarget && slide) setSlide(null);
+          }}
+        >
           <img
             ref={img}
             key={photo.id}
@@ -300,7 +406,13 @@ export function Lightbox({
           ))}
         </div>
       )}
-      <style>{`@keyframes lightbox{from{opacity:0}}`}</style>
+      <style>{`
+        @keyframes lightbox-bg{from{opacity:0}}
+        @keyframes lightbox-in{from{opacity:0;transform:scale(.92)}}
+        @keyframes lb-in-a{from{transform:translate3d(var(--lb-from,100%),0,0)}to{transform:translate3d(0,0,0)}}
+        @keyframes lb-in-b{from{transform:translate3d(var(--lb-from,100%),0,0)}to{transform:translate3d(0,0,0)}}
+        @keyframes lb-out{from{transform:translate3d(var(--lb-start,0px),0,0);opacity:1}to{transform:translate3d(var(--lb-to,-100%),0,0);opacity:.35}}
+      `}</style>
     </div>,
     document.body,
   );

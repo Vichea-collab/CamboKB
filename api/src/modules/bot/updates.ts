@@ -5,59 +5,27 @@ import { issueLoginLink, telegramDisplayName } from '../auth/telegram-verificati
 import { announceCustomerSignedUp } from '../events/snapshot';
 import { kickEvents } from '../events/outbox';
 import {
-  BOT_COMMANDS,
   EMPTY_STORE_INFO,
   formatUsd,
   normalizePhone,
   PHNOM_PENH_OFFSET_MS,
   storeInfoSchema,
   type BotAction,
+  type Lang,
 } from '@cambo/shared';
 import type { TgMessage, TgUpdate } from '../../integrations/telegram/types';
+import {
+  BOT_TEXT,
+  botStrings,
+  commandLines,
+  getTelegramLang,
+  languageKeyboard,
+  parseLangArg,
+  setTelegramLang,
+  shareLocationLabels,
+} from './i18n';
 
-export const BOT_TEXT = {
-  askContact: 'Tap the button below to share your phone number with Cambo Keyboard Supply.',
-  shareButton: '📱 Share my phone number',
-  expired: 'This link has expired. Please start again on the website.',
-  ownNumber: 'Please share your own phone number using the button.',
-  alreadyRegistered:
-    'This number already has an account. On the website, tap Continue with Telegram to log in.',
-  welcomeNew:
-    'Welcome to Cambo Keyboard Supply! 👋\n\nTo create your account, tap the button below to share your phone number. Then we send you a link that logs you in.',
-  cannotVerify:
-    "We couldn't verify this account. Please check the number and try again on the website.",
-  phoneInUse: 'This number is already used by another account.',
-  verified: '✅ Verified! Go back to the website to continue.',
-  verifiedOpenLink: '✅ Verified! Tap the button to open Cambo Keyboard Supply. You will be logged in.',
-  loginDone: '✅ Done! Go back to the website: you are logged in.',
-  loginBackToShop: '✅ Confirmed. Return to the shop tab you started from, or tap below to open the shop in Telegram.',
-  loginAskConfirm: 'Tap ✅ Log me in on the message above to continue.',
-  loginDeclined: 'Okay, nobody was logged in. If this was not you, you can ignore it.',
-  loginExpired: 'This login request has expired. Please start again on the website.',
-  loginNotYours: 'This login request is for a different Telegram account.',
-  loginAskPhone:
-    'Share your phone number with the button below to link this Telegram to Cambo Keyboard Supply and log in.',
-  phoneLinkedElsewhere:
-    'That phone number belongs to an account linked to a different Telegram account. Please contact the shop.',
-  logInButton: '✅ Log me in',
-  notMeButton: '🚫 Not me',
-  unknownMessage: "Thanks for your message! I'm an automatic bot, so I can't answer questions.",
-  useCommands: 'Or use /shop to open the store, /orders for your latest orders, or /help.',
-  messageUsButton: '💬 Message us',
-  invalidPhone: "That phone number doesn't look valid.",
-  askLocation:
-    "Tap the button below to share where we should deliver. You can also send any other spot from the 📎 menu → Location. (Telegram on a computer can't send a location: use your phone, or tap “Use my location” on the checkout page.)",
-  locationUnsupported:
-    "Your Telegram app can't send a location (Telegram on a computer can't). Open Telegram on your phone, or go back to checkout and tap “Use my location” or drag the pin on the map.",
-  shareLocationButton: '📍 Share my location',
-  locationSaved: '✅ Got your location! Go back to checkout: your delivery fee is updated.',
-  backToCheckout: 'Tap the button to go back to checkout. Your location is already there.',
-  backToCheckoutButton: '🛒 Back to checkout',
-  locationNotYours:
-    'This link is for a different Cambo Keyboard Supply account. Open checkout on the website and try again.',
-  noLocationRequest:
-    'Open checkout on the Cambo Keyboard Supply website and tap “Share location in Telegram” first.',
-} as const;
+export { BOT_TEXT };
 
 const removeKeyboard = { remove_keyboard: true };
 
@@ -82,18 +50,22 @@ export async function handleTelegramUpdate(deps: AppDeps, update: TgUpdate): Pro
   };
   const msg = update.message;
   if (!msg?.from || msg.from.is_bot || msg.chat.type !== 'private') return actions;
-  if (msg.text?.startsWith('/start')) await handleStart(deps, msg, say);
-  else if (msg.contact) await handleContact(deps, msg, say);
-  else if (msg.location) await handleLocation(deps, msg, say);
+  const lang = await getTelegramLang(deps.prisma, msg.from.id);
+  const s = botStrings(lang);
+
+  if (msg.text?.startsWith('/start')) await handleStart(deps, msg, say, lang);
+  else if (msg.contact) await handleContact(deps, msg, say, lang);
+  else if (msg.location) await handleLocation(deps, msg, say, lang);
   // An app that can't send locations posts the button's label as an ordinary message instead.
-  else if (msg.text === BOT_TEXT.shareLocationButton)
-    say(msg.chat.id, BOT_TEXT.locationUnsupported, { replyMarkup: removeKeyboard });
+  else if (msg.text && shareLocationLabels.includes(msg.text))
+    say(msg.chat.id, s.locationUnsupported, { replyMarkup: removeKeyboard });
   else {
     const command = /^\/(\w+)(?:@\w+)?/.exec(msg.text ?? '')?.[1]?.toLowerCase();
-    if (command === 'orders') await handleOrders(deps, msg, say);
-    else if (command === 'shop') handleShop(deps, msg, say);
-    else if (command === 'help') handleHelp(msg, say);
-    else await handleOther(deps, msg, say);
+    if (command === 'orders') await handleOrders(deps, msg, say, lang);
+    else if (command === 'shop') handleShop(deps, msg, say, lang);
+    else if (command === 'language' || command === 'lang') await handleLanguage(deps, msg, say, lang);
+    else if (command === 'help') handleHelp(msg, say, lang);
+    else await handleOther(deps, msg, say, lang);
   }
   return actions;
 }
@@ -102,16 +74,17 @@ export async function handleTelegramUpdate(deps: AppDeps, update: TgUpdate): Pro
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** How to reach a person, as the shop filled it in (Admin → Settings). Only what is there. */
-async function contactDetails(deps: AppDeps) {
+async function contactDetails(deps: AppDeps, lang: Lang) {
+  const s = botStrings(lang);
   const row = await deps.prisma.storeSetting.findUnique({ where: { id: 1 } });
   const info = storeInfoSchema.catch(EMPTY_STORE_INFO).parse(row?.info ?? {});
   return {
     lines: [
-      ...(info.telegram ? [`💬 Message us: @${info.telegram}`] : []),
-      ...(info.phone ? [`📞 Call: ${info.phone}`] : []),
+      ...(info.telegram ? [s.contactMessageUs(info.telegram)] : []),
+      ...(info.phone ? [s.contactCall(info.phone)] : []),
     ],
     button: info.telegram
-      ? { inline_keyboard: [[{ text: BOT_TEXT.messageUsButton, url: `https://t.me/${info.telegram}` }]] }
+      ? { inline_keyboard: [[{ text: s.messageUsButton, url: `https://t.me/${info.telegram}` }]] }
       : undefined,
   };
 }
@@ -120,31 +93,23 @@ async function contactDetails(deps: AppDeps) {
  * Anything that isn't a command: usually a question. The bot can't answer it, so it says how to reach the shop.
  * Someone without an account can also sign up right there.
  */
-async function handleOther(deps: AppDeps, msg: TgMessage, say: Say) {
+async function handleOther(deps: AppDeps, msg: TgMessage, say: Say, lang: Lang) {
+  const s = botStrings(lang);
   const user = await deps.prisma.user.findUnique({
     where: { telegramUserId: BigInt(msg.from!.id) },
     select: { id: true },
   });
-  const { lines, button } = await contactDetails(deps);
+  const { lines, button } = await contactDetails(deps, lang);
   const contact = lines.length ? ['', ...lines] : [];
   if (user) {
-    say(msg.chat.id, [BOT_TEXT.unknownMessage, ...contact, '', BOT_TEXT.useCommands].join('\n'), { replyMarkup: button });
+    say(msg.chat.id, [s.unknownMessage, ...contact, '', s.useCommands].join('\n'), { replyMarkup: button });
     return;
   }
   // Telegram can't carry both keyboards in one message: signing up is the button, reaching the shop is in the text.
-  say(msg.chat.id, [BOT_TEXT.welcomeNew, ...(lines.length ? ['', 'Have a question?', ...lines] : [])].join('\n'), {
-    replyMarkup: shareKeyboard,
+  say(msg.chat.id, [s.welcomeNew, ...(lines.length ? ['', s.haveQuestion, ...lines] : [])].join('\n'), {
+    replyMarkup: shareKeyboard(lang),
   });
 }
-
-const STATUS_LABEL: Record<string, string> = {
-  PENDING: 'Pending',
-  CONFIRMED: 'Confirmed',
-  PACKED: 'Packed',
-  SHIPPING: 'On the way',
-  DELIVERED: 'Delivered',
-  CANCELLED: 'Cancelled',
-};
 
 const STATUS_ICON: Record<string, string> = {
   PENDING: '🆕',
@@ -155,8 +120,6 @@ const STATUS_ICON: Record<string, string> = {
   CANCELLED: '❌',
 };
 
-const COMMANDS = BOT_COMMANDS;
-
 const origin = (deps: AppDeps) => deps.config.webOrigin[0] ?? '';
 
 /** Opening the shop as a fresh Mini App supplies its own signed Telegram launch data. */
@@ -165,77 +128,88 @@ export function loginReturnUrl(deps: AppDeps): string | undefined {
   return url.startsWith('https://') ? new URL('/login', url).href : undefined;
 }
 
-const shareKeyboard = {
-  keyboard: [[{ text: BOT_TEXT.shareButton, request_contact: true }]],
+const shareKeyboard = (lang: Lang) => ({
+  keyboard: [[{ text: botStrings(lang).shareButton, request_contact: true }]],
   one_time_keyboard: true,
   resize_keyboard: true,
-};
+});
 
-const locationKeyboard = {
-  keyboard: [[{ text: BOT_TEXT.shareLocationButton, request_location: true }]],
+const locationKeyboard = (lang: Lang) => ({
+  keyboard: [[{ text: botStrings(lang).shareLocationButton, request_location: true }]],
   one_time_keyboard: true,
   resize_keyboard: true,
-};
+});
 
 /**
  * What someone sees when they open the bot by hand. A new person is asked for their phone number
  * right here (sign-up starts in the bot); a returning customer is welcomed back.
  */
-async function sendWelcome(deps: AppDeps, msg: TgMessage, say: Say) {
+async function sendWelcome(deps: AppDeps, msg: TgMessage, say: Say, lang: Lang) {
+  const s = botStrings(lang);
   const user = await deps.prisma.user.findUnique({
     where: { telegramUserId: BigInt(msg.from!.id) },
   });
   if (!user) {
-    say(msg.chat.id, BOT_TEXT.welcomeNew, { replyMarkup: shareKeyboard });
+    say(msg.chat.id, s.welcomeNew, { replyMarkup: shareKeyboard(lang) });
     return;
   }
   const url = origin(deps);
   const secure = url.startsWith('https://');
   const text = [
-    `Welcome back, ${user.name}! 👋`,
+    s.welcomeBack(user.name),
     '',
-    ...COMMANDS.map((c) => `/${c.command} — ${c.description}`),
+    ...commandLines(lang),
     ...(secure ? [] : ['', url]),
   ].join('\n');
   say(
     msg.chat.id,
     text,
     secure
-      ? { replyMarkup: { inline_keyboard: [[{ text: '🛒 Open Cambo Keyboard Supply', web_app: { url } }]] } }
+      ? { replyMarkup: { inline_keyboard: [[{ text: s.openShopButton, web_app: { url } }]] } }
       : undefined,
   );
 }
 
-function handleHelp(msg: TgMessage, say: Say) {
+function handleHelp(msg: TgMessage, say: Say, lang: Lang) {
+  const s = botStrings(lang);
   say(
     msg.chat.id,
-    [
-      'Cambo Keyboard Supply bot',
-      '',
-      ...COMMANDS.map((c) => `/${c.command} — ${c.description}`),
-      '',
-      'We message you here when your order is confirmed, on the way and delivered.',
-    ].join('\n'),
+    [s.helpTitle, '', ...commandLines(lang), '', s.helpFooter].join('\n'),
   );
 }
 
-function handleShop(deps: AppDeps, msg: TgMessage, say: Say) {
+async function handleLanguage(deps: AppDeps, msg: TgMessage, say: Say, current: Lang) {
+  const arg = msg.text?.trim().split(/\s+/)[1];
+  const target = parseLangArg(arg);
+  if (target) {
+    await setTelegramLang(deps.prisma, msg.from!.id, target);
+    say(msg.chat.id, botStrings(target).languageSet);
+    return;
+  }
+  say(msg.chat.id, botStrings(current).languagePicker(current), {
+    replyMarkup: languageKeyboard(current),
+  });
+}
+
+function handleShop(deps: AppDeps, msg: TgMessage, say: Say, lang: Lang) {
+  const s = botStrings(lang);
   const url = origin(deps);
   // Telegram only opens Mini Apps from https links.
   if (url.startsWith('https://')) {
-    say(msg.chat.id, 'Tap below to open the store.', {
-      replyMarkup: { inline_keyboard: [[{ text: '🛒 Open Cambo Keyboard Supply', web_app: { url } }]] },
+    say(msg.chat.id, s.shopPrompt, {
+      replyMarkup: { inline_keyboard: [[{ text: s.openShopButton, web_app: { url } }]] },
     });
   } else {
-    say(msg.chat.id, `Shop at ${url}`);
+    say(msg.chat.id, s.shopLink(url));
   }
 }
 
-async function handleOrders(deps: AppDeps, msg: TgMessage, say: Say) {
+async function handleOrders(deps: AppDeps, msg: TgMessage, say: Say, lang: Lang) {
+  const s = botStrings(lang);
   const { prisma } = deps;
   const user = await prisma.user.findUnique({ where: { telegramUserId: BigInt(msg.from!.id) } });
   if (!user) {
-    say(msg.chat.id, `You don't have an account yet. Create one here: ${origin(deps)}/signup`);
+    say(msg.chat.id, s.ordersNoAccount(`${origin(deps)}/signup`));
     return;
   }
   const orders = await prisma.order.findMany({
@@ -244,15 +218,16 @@ async function handleOrders(deps: AppDeps, msg: TgMessage, say: Say) {
     take: 5,
   });
   if (!orders.length) {
-    say(msg.chat.id, `You haven't ordered anything yet. Start here: ${origin(deps)}`);
+    say(msg.chat.id, s.ordersEmpty(origin(deps)));
     return;
   }
   const lines = orders.map(
-    (o) => `${o.number} · ${STATUS_LABEL[o.status] ?? o.status} · ${formatUsd(o.totalCents)}`,
+    (o) =>
+      `${o.number} · ${s.statusLabels[o.status as keyof typeof s.statusLabels] ?? o.status} · ${formatUsd(o.totalCents)}`,
   );
   // Telegram only opens Mini Apps from https links.
   if (origin(deps).startsWith('https://')) {
-    say(msg.chat.id, 'Your latest orders. Tap one to open it:', {
+    say(msg.chat.id, s.ordersTapPrompt, {
       replyMarkup: {
         inline_keyboard: orders.map((o, i) => [
           {
@@ -266,15 +241,16 @@ async function handleOrders(deps: AppDeps, msg: TgMessage, say: Say) {
   }
   say(
     msg.chat.id,
-    ['Your latest orders:', '', ...lines, '', `Details: ${origin(deps)}/account/orders`].join('\n'),
+    [s.ordersHeader, '', ...lines, '', s.ordersDetails(`${origin(deps)}/account/orders`)].join('\n'),
   );
 }
 
-async function handleStart(deps: AppDeps, msg: TgMessage, say: Say) {
+async function handleStart(deps: AppDeps, msg: TgMessage, say: Say, lang: Lang) {
+  const s = botStrings(lang);
   const { prisma } = deps;
   const token = msg.text!.split(/\s+/)[1];
   if (!token) {
-    await sendWelcome(deps, msg, say);
+    await sendWelcome(deps, msg, say, lang);
     return;
   }
   const from = msg.from!;
@@ -287,24 +263,24 @@ async function handleStart(deps: AppDeps, msg: TgMessage, say: Say) {
     request.expiresAt.getTime() > Date.now() &&
     (request.telegramUserId === null || request.telegramUserId === BigInt(from.id));
   if (!usable) {
-    say(msg.chat.id, BOT_TEXT.expired, { replyMarkup: removeKeyboard });
+    say(msg.chat.id, s.expired, { replyMarkup: removeKeyboard });
     return;
   }
-  if (request.purpose === 'LOGIN') return void (await handleLoginStart(deps, msg, request, say));
+  if (request.purpose === 'LOGIN') return void (await handleLoginStart(deps, msg, request, say, lang));
   // Sharing a delivery location: only the Telegram account linked to the customer who asked may answer.
   if (request.purpose === 'SHARE_LOCATION') {
     const owner = request.userId
       ? await prisma.user.findUnique({ where: { id: request.userId } })
       : null;
     if (!owner || owner.telegramUserId !== BigInt(from.id)) {
-      say(msg.chat.id, BOT_TEXT.locationNotYours, { replyMarkup: removeKeyboard });
+      say(msg.chat.id, s.locationNotYours, { replyMarkup: removeKeyboard });
       return;
     }
     await prisma.telegramAuthRequest.update({
       where: { id: request.id },
       data: { telegramUserId: BigInt(from.id), telegramChatId: BigInt(msg.chat.id) },
     });
-    say(msg.chat.id, BOT_TEXT.askLocation, { replyMarkup: locationKeyboard });
+    say(msg.chat.id, s.askLocation, { replyMarkup: locationKeyboard(lang) });
     return;
   }
   await prisma.telegramAuthRequest.update({
@@ -316,11 +292,12 @@ async function handleStart(deps: AppDeps, msg: TgMessage, say: Say) {
       firstName: telegramDisplayName(from),
     },
   });
-  say(msg.chat.id, BOT_TEXT.askContact, { replyMarkup: shareKeyboard });
+  say(msg.chat.id, s.askContact, { replyMarkup: shareKeyboard(lang) });
 }
 
 /** The customer tapped "Share my location": hand it to the checkout page that asked for it. */
-async function handleLocation(deps: AppDeps, msg: TgMessage, say: Say) {
+async function handleLocation(deps: AppDeps, msg: TgMessage, say: Say, lang: Lang) {
+  const s = botStrings(lang);
   const { prisma } = deps;
   const from = msg.from!;
   // Only a request this Telegram account opened (the /start link) can receive a location.
@@ -334,7 +311,7 @@ async function handleLocation(deps: AppDeps, msg: TgMessage, say: Say) {
     orderBy: { createdAt: 'desc' },
   });
   if (!request) {
-    say(msg.chat.id, BOT_TEXT.noLocationRequest, { replyMarkup: removeKeyboard });
+    say(msg.chat.id, s.noLocationRequest, { replyMarkup: removeKeyboard });
     return;
   }
   const { latitude, longitude } = msg.location!;
@@ -342,22 +319,23 @@ async function handleLocation(deps: AppDeps, msg: TgMessage, say: Say) {
     where: { id: request.id },
     data: { status: 'VERIFIED', lat: latitude, lng: longitude, verifiedAt: new Date() },
   });
-  say(msg.chat.id, BOT_TEXT.locationSaved, { replyMarkup: removeKeyboard });
+  say(msg.chat.id, s.locationSaved, { replyMarkup: removeKeyboard });
   // On https the customer can step straight back into the store as a Mini App (the page picks the location up).
   // Telegram can't carry two keyboards in one message, so the button comes in its own.
   const url = origin(deps);
   if (url.startsWith('https://')) {
-    say(msg.chat.id, BOT_TEXT.backToCheckout, {
+    say(msg.chat.id, s.backToCheckout, {
       replyMarkup: {
         inline_keyboard: [
-          [{ text: BOT_TEXT.backToCheckoutButton, web_app: { url: `${url}/checkout` } }],
+          [{ text: s.backToCheckoutButton, web_app: { url: `${url}/checkout` } }],
         ],
       },
     });
   }
 }
 
-async function handleContact(deps: AppDeps, msg: TgMessage, say: Say) {
+async function handleContact(deps: AppDeps, msg: TgMessage, say: Say, lang: Lang) {
+  const s = botStrings(lang);
   const { prisma } = deps;
   const from = msg.from!;
   const reply = (text: string, keep = false) =>
@@ -369,10 +347,10 @@ async function handleContact(deps: AppDeps, msg: TgMessage, say: Say) {
   });
 
   // Only the sender's own contact proves they own the number (forwarded contacts carry someone else's user_id).
-  if (msg.contact!.user_id !== from.id) return void reply(BOT_TEXT.ownNumber, true);
+  if (msg.contact!.user_id !== from.id) return void reply(s.ownNumber, true);
 
   const phone = normalizePhone(msg.contact!.phone_number);
-  if (!phone) return void reply(BOT_TEXT.invalidPhone);
+  if (!phone) return void reply(s.invalidPhone);
 
   const owner = await prisma.user.findUnique({ where: { phone } });
 
@@ -380,14 +358,14 @@ async function handleContact(deps: AppDeps, msg: TgMessage, say: Say) {
   // account (the name comes from their Telegram profile) and send a link that logs them in straight away.
   if (!request) {
     if (owner || (await prisma.user.findUnique({ where: { telegramUserId: BigInt(from.id) } })))
-      return void reply(BOT_TEXT.alreadyRegistered);
+      return void reply(s.alreadyRegistered);
     let created;
     try {
       created = await prisma.$transaction(async (tx) => {
         const user = await tx.user.create({
           data: {
             phone,
-            name: telegramDisplayName(from) ?? 'Customer',
+            name: telegramDisplayName(from) ?? s.defaultCustomer,
             telegramUserId: BigInt(from.id),
             telegramChatId: BigInt(msg.chat.id),
             telegramUsername: from.username ?? null,
@@ -399,45 +377,47 @@ async function handleContact(deps: AppDeps, msg: TgMessage, say: Say) {
     } catch (err) {
       // Someone took this phone or Telegram account a moment ago.
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')
-        return void reply(BOT_TEXT.alreadyRegistered);
+        return void reply(s.alreadyRegistered);
       throw err;
     }
     kickEvents(deps);
     const { url } = await issueLoginLink(deps, { from, chatId: msg.chat.id, phone, userId: created.id });
     if (url.startsWith('https://')) {
-      say(msg.chat.id, BOT_TEXT.verifiedOpenLink, {
-        replyMarkup: { inline_keyboard: [[{ text: '🛒 Open Cambo Keyboard Supply', url }]] },
+      say(msg.chat.id, s.verifiedOpenLink, {
+        replyMarkup: { inline_keyboard: [[{ text: s.openShopButton, url }]] },
       });
     } else {
-      say(msg.chat.id, `${BOT_TEXT.verifiedOpenLink}\n${url}`, {
+      say(msg.chat.id, `${s.verifiedOpenLink}\n${url}`, {
         replyMarkup: removeKeyboard,
       });
     }
     return;
   }
 
-  if (request.purpose === 'LOGIN') return void (await handleLoginContact(deps, msg, request, phone, say));
+  if (request.purpose === 'LOGIN')
+    return void (await handleLoginContact(deps, msg, request, phone, say, lang));
 
   // CHANGE_PHONE: the signed-in customer's own Telegram account must be the one sharing.
   {
     const user = request.userId
       ? await prisma.user.findUnique({ where: { id: request.userId } })
       : null;
-    if (!user || user.telegramUserId !== BigInt(from.id)) return void reply(BOT_TEXT.cannotVerify);
-    if (owner && owner.id !== user.id) return void reply(BOT_TEXT.phoneInUse);
+    if (!user || user.telegramUserId !== BigInt(from.id)) return void reply(s.cannotVerify);
+    if (owner && owner.id !== user.id) return void reply(s.phoneInUse);
   }
 
   await prisma.telegramAuthRequest.update({
     where: { id: request.id },
     data: { status: 'VERIFIED', phone, verifiedAt: new Date() },
   });
-  reply(BOT_TEXT.verified);
+  reply(s.verified);
 }
 
 /** "Chrome on Android at 14:05 (Cambodia time)", and the code on its own line: lets the person recognise a login they started. HTML. */
-function loginContext(request: TelegramAuthRequest): string {
+function loginContext(request: TelegramAuthRequest, lang: Lang): string {
+  const s = botStrings(lang);
   const time = new Date(request.createdAt.getTime() + PHNOM_PENH_OFFSET_MS).toISOString().slice(11, 16);
-  return `Started from ${escapeHtml(request.browser ?? 'a browser')} at ${time} (Cambodia time).\n\n<b>Code: ${request.matchCode ?? '--'}</b>`;
+  return s.loginContext(escapeHtml(request.browser ?? s.defaultBrowser), time, request.matchCode ?? '--');
 }
 
 /**
@@ -449,13 +429,15 @@ async function handleLoginStart(
   msg: TgMessage,
   request: TelegramAuthRequest,
   say: Say,
+  lang: Lang,
 ) {
+  const s = botStrings(lang);
   const { prisma } = deps;
   const from = msg.from!;
   const linked = await prisma.user.findUnique({ where: { telegramUserId: BigInt(from.id) } });
   if (linked?.disabledAt) {
     await prisma.telegramAuthRequest.update({ where: { id: request.id }, data: { status: 'EXPIRED' } });
-    return void say(msg.chat.id, BOT_TEXT.cannotVerify, { replyMarkup: removeKeyboard });
+    return void say(msg.chat.id, s.cannotVerify, { replyMarkup: removeKeyboard });
   }
   const bound = await prisma.telegramAuthRequest.update({
     where: { id: request.id },
@@ -468,27 +450,27 @@ async function handleLoginStart(
     },
   });
   if (!linked) {
-    return void say(msg.chat.id, `${loginContext(bound)}\n\n${BOT_TEXT.loginAskPhone}`, {
-      replyMarkup: shareKeyboard,
+    return void say(msg.chat.id, `${loginContext(bound, lang)}\n\n${s.loginAskPhone}`, {
+      replyMarkup: shareKeyboard(lang),
       parseMode: 'HTML',
     });
   }
   say(
     msg.chat.id,
     [
-      `Log in to Cambo Keyboard Supply as ${escapeHtml(linked.name)}?`,
+      s.loginTitle(escapeHtml(linked.name)),
       '',
-      loginContext(bound),
+      loginContext(bound, lang),
       '',
-      'Only tap if you are doing this right now.',
+      s.loginOnlyIfYou,
     ].join('\n'),
     {
       parseMode: 'HTML',
       replyMarkup: {
         inline_keyboard: [
           [
-            { text: BOT_TEXT.logInButton, callback_data: `login:${request.id}:y` },
-            { text: BOT_TEXT.notMeButton, callback_data: `login:${request.id}:n` },
+            { text: s.logInButton, callback_data: `login:${request.id}:y` },
+            { text: s.notMeButton, callback_data: `login:${request.id}:n` },
           ],
         ],
       },
@@ -507,7 +489,9 @@ async function handleLoginContact(
   request: TelegramAuthRequest,
   phone: string,
   say: Say,
+  lang: Lang,
 ) {
+  const s = botStrings(lang);
   const { prisma } = deps;
   const from = msg.from!;
   const chatId = msg.chat.id;
@@ -516,13 +500,13 @@ async function handleLoginContact(
     say(chatId, text, { replyMarkup: removeKeyboard });
   };
   // Already identified (a linked account): the confirm button is the only way on, not sharing a number.
-  if (request.userId) return void say(chatId, BOT_TEXT.loginAskConfirm, { replyMarkup: removeKeyboard });
+  if (request.userId) return void say(chatId, s.loginAskConfirm, { replyMarkup: removeKeyboard });
   if (await prisma.user.findUnique({ where: { telegramUserId: BigInt(from.id) } }))
-    return void (await refuse(BOT_TEXT.loginExpired));
+    return void (await refuse(s.loginExpired));
 
   const owner = await prisma.user.findUnique({ where: { phone } });
   if (owner && (owner.telegramUserId !== null || owner.disabledAt)) {
-    return void (await refuse(owner.disabledAt ? BOT_TEXT.cannotVerify : BOT_TEXT.phoneLinkedElsewhere));
+    return void (await refuse(owner.disabledAt ? s.cannotVerify : s.phoneLinkedElsewhere));
   }
   const telegram = {
     telegramUserId: BigInt(from.id),
@@ -534,7 +518,7 @@ async function handleLoginContact(
       const user = owner
         ? await tx.user.update({ where: { id: owner.id }, data: telegram })
         : await tx.user.create({
-            data: { phone, name: telegramDisplayName(from) ?? 'Customer', ...telegram },
+            data: { phone, name: telegramDisplayName(from) ?? s.defaultCustomer, ...telegram },
           });
       if (!owner) await announceCustomerSignedUp(tx, user);
       // Only a request that is still waiting and still ours may be verified.
@@ -545,17 +529,17 @@ async function handleLoginContact(
       if (count !== 1) throw new LoginRequestGone();
     });
   } catch (err) {
-    if (err instanceof LoginRequestGone) return void say(chatId, BOT_TEXT.loginExpired, { replyMarkup: removeKeyboard });
+    if (err instanceof LoginRequestGone) return void say(chatId, s.loginExpired, { replyMarkup: removeKeyboard });
     // Someone linked this phone or Telegram account a moment ago.
-    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') return void (await refuse(BOT_TEXT.cannotVerify));
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') return void (await refuse(s.cannotVerify));
     throw err;
   }
   if (!owner) kickEvents(deps);
-  say(chatId, BOT_TEXT.loginDone, { replyMarkup: removeKeyboard });
+  say(chatId, s.loginDone, { replyMarkup: removeKeyboard });
   const returnUrl = loginReturnUrl(deps);
   if (returnUrl) {
-    say(chatId, BOT_TEXT.loginBackToShop, {
-      replyMarkup: { inline_keyboard: [[{ text: '🛒 Back to shop', web_app: { url: returnUrl } }]] },
+    say(chatId, s.loginBackToShop, {
+      replyMarkup: { inline_keyboard: [[{ text: s.backToShopButton, web_app: { url: returnUrl } }]] },
     });
   }
 }

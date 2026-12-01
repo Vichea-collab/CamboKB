@@ -101,9 +101,9 @@ export function AdminLayout({ children }: { children: ReactNode }) {
         Skip to content
       </a>
       {/* Desktop sidebar */}
-      <aside className="no-print sticky top-0 hidden h-dvh flex-col border-r border-line bg-surface/60 px-3 py-5 lg:flex">
+      <aside className="no-print sticky top-0 hidden h-dvh flex-col border-r border-line bg-surface/60 px-3 pb-5 lg:flex">
         <Brand />
-        <nav className="mt-6 flex flex-col gap-1" aria-label="Admin">
+        <nav className="mt-4 flex flex-col gap-1" aria-label="Admin">
           {MAIN.map((i) => link(i))}
           <p className="mb-1 mt-5 px-3 text-xs font-semibold text-muted">Set up the shop</p>
           {SETUP.map((i) => link(i))}
@@ -133,7 +133,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
       </aside>
 
       {/* Phone top bar */}
-      <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-line bg-bg/90 px-4 py-2.5 backdrop-blur lg:hidden">
+      <header className="no-print sticky top-0 z-30 flex min-h-14 items-center justify-between border-b border-line bg-bg/90 px-4 backdrop-blur sm:min-h-16 sm:px-6 lg:hidden">
         <Brand />
         <Link to="/" className="btn-ghost btn-sm">
           <ShoppingBag className="size-4 text-yellow" aria-hidden /> Shop
@@ -196,7 +196,7 @@ export function AdminLayout({ children }: { children: ReactNode }) {
 function Brand() {
   const { first, last } = brandParts();
   return (
-    <Link to="/admin" className="flex items-center gap-2.5 px-1">
+    <Link to="/admin" className="flex h-14 items-center gap-2.5 px-1 sm:h-16">
       <img src="/logo.png" alt="" className="size-9 rounded-xl border border-line" />
       <span className="font-display text-base font-extrabold leading-[1.12] tracking-[-0.02em]">
         <span className="block">{first} </span>

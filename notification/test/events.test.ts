@@ -671,4 +671,20 @@ describe('the customer can open their order as a Telegram Mini App', () => {
     expect(msg.replyMarkup).toBeUndefined();
     expect(msg.text).toContain(`${WEB_ORIGIN}/account/orders/${o.number}`);
   });
+
+  it('sends customer order updates in Khmer when customerLang is km', () => {
+    const confirmed = order({ status: 'CONFIRMED' });
+    const [msg] = messagesFor(
+      'order.status_changed',
+      { order: confirmed, customerChatId: String(CUSTOMER), customerLang: 'km', adminAlerts: false },
+      { webOrigin: HTTPS },
+    );
+    expect(msg!.text).toContain(confirmed.number);
+    expect(msg!.text).toContain('បានបញ្ជាក់');
+    expect(msg!.replyMarkup).toEqual({
+      inline_keyboard: [
+        [{ text: '📦 មើលការបញ្ជាទិញរបស់ខ្ញុំ', web_app: { url: `${HTTPS}/account/orders/${confirmed.number}` } }],
+      ],
+    });
+  });
 });
