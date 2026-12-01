@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { FormError } from '../../shared/ui/FormCard';
 import { api } from '../../shared/lib/api';
 import { useUi } from '../../shared/lib/ui-store';
@@ -66,14 +66,9 @@ export default function SettingsPage() {
     edit({ ...s, delivery: { ...d, ...patch } });
   const setInfo = (patch: Partial<Info>) => edit({ ...s, info: { ...s.info, ...patch } });
   const fee = (cents: number, onChange: (c: number) => void, label: string) => (
-    <label className="block">
+    <label className="flex flex-col justify-between">
       <span className="label">{label}</span>
-      <input
-        className="field tabular-nums"
-        inputMode="decimal"
-        defaultValue={dollars(cents)}
-        onChange={(e) => onChange(toCents(e.target.value))}
-      />
+      <NumericInput value={cents} format={dollars} parse={parseCents} onValue={onChange} />
     </label>
   );
   return (
@@ -195,15 +190,13 @@ export default function SettingsPage() {
                   <div key={i} className="grid grid-cols-[1fr_1fr_auto] items-end gap-3">
                     <label className="block">
                       <span className="mb-1 block text-xs text-muted">Up to (km)</span>
-                      <input
-                        className="field tabular-nums"
-                        inputMode="decimal"
+                      <NumericInput
                         value={tier.maxKm}
-                        onChange={(e) =>
+                        format={formatKm}
+                        parse={parseKm}
+                        onValue={(maxKm) =>
                           setD({
-                            grabTiers: d.grabTiers.map((x, j) =>
-                              j === i ? { ...x, maxKm: Number(e.target.value) || 0 } : x,
-                            ),
+                            grabTiers: d.grabTiers.map((x, j) => (j === i ? { ...x, maxKm } : x)),
                           })
                         }
                         aria-label={`Tier ${i + 1} km`}
@@ -211,15 +204,13 @@ export default function SettingsPage() {
                     </label>
                     <label className="block">
                       <span className="mb-1 block text-xs text-muted">Fee ($)</span>
-                      <input
-                        className="field tabular-nums"
-                        inputMode="decimal"
-                        defaultValue={dollars(tier.feeCents)}
-                        onChange={(e) =>
+                      <NumericInput
+                        value={tier.feeCents}
+                        format={dollars}
+                        parse={parseCents}
+                        onValue={(feeCents) =>
                           setD({
-                            grabTiers: d.grabTiers.map((x, j) =>
-                              j === i ? { ...x, feeCents: toCents(e.target.value) } : x,
-                            ),
+                            grabTiers: d.grabTiers.map((x, j) => (j === i ? { ...x, feeCents } : x)),
                           })
                         }
                         aria-label={`Tier ${i + 1} fee`}
@@ -227,7 +218,7 @@ export default function SettingsPage() {
                     </label>
                     <button
                       type="button"
-                      className="icon-btn-danger size-11"
+                      className="icon-btn-danger size-12"
                       onClick={() => setD({ grabTiers: d.grabTiers.filter((_, j) => j !== i) })}
                       aria-label={`Remove tier ${i + 1}`}
                     >
@@ -238,6 +229,7 @@ export default function SettingsPage() {
                 <button
                   type="button"
                   className="btn-ghost btn-sm"
+                  disabled={d.grabTiers.length >= 10}
                   onClick={() =>
                     setD({
                       grabTiers: [
@@ -269,6 +261,65 @@ export default function SettingsPage() {
       </div>
       <SaveBar dirty={dirty} saving={save.isPending} label="Save settings" />
     </form>
+  );
+}
+
+const formatKm = (km: number) => String(km);
+
+function parseCents(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return 0;
+  const n = Number(trimmed);
+  return Number.isFinite(n) && n >= 0 ? toCents(trimmed) : null;
+}
+
+function parseKm(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const n = Number(trimmed);
+  return Number.isFinite(n) && n > 0 && n <= 100 ? n : null;
+}
+
+/** Controlled decimal field that preserves in-progress typing (like "3.") and syncs when external values shift. */
+function NumericInput({
+  value,
+  format,
+  parse,
+  onValue,
+  'aria-label': ariaLabel,
+}: {
+  value: number;
+  format: (n: number) => string;
+  parse: (s: string) => number | null;
+  onValue: (n: number) => void;
+  'aria-label'?: string;
+}) {
+  const [draft, setDraft] = useState(() => format(value));
+  const [focused, setFocused] = useState(false);
+  const sync = useCallback(() => setDraft(format(value)), [format, value]);
+
+  useEffect(() => {
+    if (!focused) sync();
+  }, [focused, sync]);
+
+  return (
+    <input
+      className="field tabular-nums"
+      inputMode="decimal"
+      aria-label={ariaLabel}
+      value={draft}
+      onFocus={() => setFocused(true)}
+      onBlur={() => {
+        setFocused(false);
+        sync();
+      }}
+      onChange={(e) => {
+        const raw = e.target.value;
+        setDraft(raw);
+        const parsed = parse(raw);
+        if (parsed !== null) onValue(parsed);
+      }}
+    />
   );
 }
 
