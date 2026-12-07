@@ -63,6 +63,7 @@ export async function handleTelegramUpdate(deps: AppDeps, update: TgUpdate): Pro
     const command = /^\/(\w+)(?:@\w+)?/.exec(msg.text ?? '')?.[1]?.toLowerCase();
     if (command === 'orders') await handleOrders(deps, msg, say, lang);
     else if (command === 'shop') handleShop(deps, msg, say, lang);
+    else if (command === 'profile') await handleProfile(deps, msg, say, lang);
     else if (command === 'language' || command === 'lang') await handleLanguage(deps, msg, say, lang);
     else if (command === 'help') handleHelp(msg, say, lang);
     else await handleOther(deps, msg, say, lang);
@@ -202,6 +203,16 @@ function handleShop(deps: AppDeps, msg: TgMessage, say: Say, lang: Lang) {
   } else {
     say(msg.chat.id, s.shopLink(url));
   }
+}
+
+async function handleProfile(deps: AppDeps, msg: TgMessage, say: Say, lang: Lang) {
+  const s = botStrings(lang);
+  const telegramUserId = msg.from!.id;
+  const user = await deps.prisma.user.findUnique({
+    where: { telegramUserId: BigInt(telegramUserId), disabledAt: null },
+    select: { id: true, name: true },
+  });
+  say(msg.chat.id, user ? s.profile(user.name, user.id, telegramUserId) : s.profileNoAccount);
 }
 
 async function handleOrders(deps: AppDeps, msg: TgMessage, say: Say, lang: Lang) {

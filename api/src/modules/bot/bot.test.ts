@@ -110,6 +110,29 @@ describe('bot commands (answered by the api, sent by the notification service)',
     expect((await ask(ctx, '/orders'))[0]!.text).toContain("haven't ordered");
   });
 
+  it('/profile shows the linked account name and both IDs in the selected language', async () => {
+    const telegramUserId = 4_000_000_001;
+    const user = await createUser(ctx.prisma, { telegramUserId, name: 'Dara' });
+    const [reply] = await ask(ctx, '/profile', telegramUserId);
+    expect(reply).toMatchObject({ type: 'send', chatId: telegramUserId });
+    expect(reply!.text).toContain(`Name: Dara\nCambo account ID: ${user.id}\nTelegram user ID: ${telegramUserId}`);
+
+    await ask(ctx, '/language km', telegramUserId);
+    const [khmer] = await ask(ctx, '/profile', telegramUserId);
+    expect(khmer!.text).toContain(`លេខសម្គាល់អ្នកប្រើ Telegram៖ ${telegramUserId}`);
+  });
+
+  it('/profile keeps account details private when the sender has no active link', async () => {
+    const user = await createUser(ctx.prisma, { telegramUserId: TG_ID, name: 'Dara' });
+    const [unlinked] = await ask(ctx, `/profile ${user.id}`, TG_ID + 1);
+    expect(unlinked!.text).toContain('/start');
+    expect(unlinked!.text).not.toContain(user.id);
+
+    await ctx.prisma.user.update({ where: { id: user.id }, data: { disabledAt: new Date() } });
+    const [disabled] = await ask(ctx, '/profile');
+    expect(disabled!.text).toBe(unlinked!.text);
+  });
+
   it('/help lists the commands and /shop links to the store', async () => {
     const help = (await ask(ctx, '/help'))[0]!.text;
     for (const c of BOT_COMMANDS) expect(help).toContain(`/${c.command}`);
@@ -221,6 +244,7 @@ describe('bot commands (answered by the api, sent by the notification service)',
   });
 
   it('ignores group chats and bots, and answers a stranger with how to start', async () => {
+    await createUser(ctx.prisma, { telegramUserId: TG_ID });
     const group = await request(ctx.app)
       .post('/internal/telegram/updates')
       .set(INTERNAL_AUTH)
@@ -229,14 +253,14 @@ describe('bot commands (answered by the api, sent by the notification service)',
           update_id: 1,
           message: {
             message_id: 1,
-            from: { id: 5 },
+            from: { id: TG_ID },
             chat: { id: -9, type: 'group' },
-            text: '/orders',
+            text: '/profile',
           },
         },
       });
     expect(group.body.actions).toEqual([]);
-    expect((await ask(ctx, 'hello'))[0]!.text).toContain('share your phone number');
+    expect((await ask(ctx, 'hello', TG_ID + 1))[0]!.text).toContain('share your phone number');
   });
 
   it('a name or browser with < or & in it cannot break the login question (it is HTML, for the bold code)', async () => {

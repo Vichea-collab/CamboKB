@@ -32,7 +32,7 @@ const en = {
   notMeButton: '🚫 Not me',
   unknownMessage: "Thanks for your message! I'm an automatic bot, so I can't answer questions.",
   useCommands:
-    'Or use /shop to open the store, /orders for your latest orders, /language to switch language, or /help.',
+    'Use /shop to open the store, /orders for your latest orders, /profile for your account, /language to switch language, or /help.',
   messageUsButton: '💬 Message us',
   invalidPhone: "That phone number doesn't look valid.",
   askLocation:
@@ -58,6 +58,10 @@ const en = {
   welcomeBack: (name: string) => `Welcome back, ${name}! 👋`,
   shopPrompt: 'Tap below to open the store.',
   shopLink: (url: string) => `Shop at ${url}`,
+  profile: (name: string, accountId: string, telegramUserId: number) =>
+    `Your Cambo Keyboard Supply profile\n\nName: ${name}\nCambo account ID: ${accountId}\nTelegram user ID: ${telegramUserId}`,
+  profileNoAccount:
+    'This Telegram account has no active Cambo Keyboard Supply profile. New customers can use /start to create an account.',
   ordersNoAccount: (signupUrl: string) =>
     `You don't have an account yet. Create one here: ${signupUrl}`,
   ordersEmpty: (shopUrl: string) => `You haven't ordered anything yet. Start here: ${shopUrl}`,
@@ -80,6 +84,7 @@ const en = {
   commandDescriptions: {
     shop: 'Open the store',
     orders: 'See my latest orders',
+    profile: 'See my linked account and IDs',
     language: 'Switch language (English / ខ្មែរ)',
     help: 'What this bot can do',
   } satisfies Record<BotCommand, string>,
@@ -123,7 +128,7 @@ const km: typeof en = {
   notMeButton: '🚫 មិនមែនខ្ញុំទេ',
   unknownMessage: 'សូមអរគុណសម្រាប់សាររបស់អ្នក! ខ្ញុំជាបូតស្វ័យប្រវត្តិ ដូច្នេះមិនអាចឆ្លើយសំណួរបានទេ។',
   useCommands:
-    'ឬប្រើ /shop ដើម្បីបើកហាង, /orders សម្រាប់ការបញ្ជាទិញចុងក្រោយ, /language ដើម្បីប្ដូរភាសា ឬ /help។',
+    'ប្រើ /shop ដើម្បីបើកហាង, /orders សម្រាប់ការបញ្ជាទិញចុងក្រោយ, /profile សម្រាប់គណនីរបស់អ្នក, /language ដើម្បីប្ដូរភាសា ឬ /help។',
   messageUsButton: '💬 ផ្ញើសារមកយើង',
   invalidPhone: 'លេខទូរស័ព្ទនោះមើលទៅមិនត្រឹមត្រូវទេ។',
   askLocation:
@@ -149,6 +154,10 @@ const km: typeof en = {
   welcomeBack: (name: string) => `សូមស្វាគមន៍ការត្រឡប់មកវិញ, ${name}! 👋`,
   shopPrompt: 'សូមចុចខាងក្រោមដើម្បីបើកហាង។',
   shopLink: (url: string) => `ទិញទំនិញនៅ ${url}`,
+  profile: (name: string, accountId: string, telegramUserId: number) =>
+    `ប្រវត្តិរូប Cambo Keyboard Supply របស់អ្នក\n\nឈ្មោះ៖ ${name}\nលេខសម្គាល់គណនី Cambo៖ ${accountId}\nលេខសម្គាល់អ្នកប្រើ Telegram៖ ${telegramUserId}`,
+  profileNoAccount:
+    'គណនី Telegram នេះមិនមានប្រវត្តិរូប Cambo Keyboard Supply ដែលកំពុងប្រើប្រាស់ទេ។ អតិថិជនថ្មីអាចប្រើ /start ដើម្បីបង្កើតគណនី។',
   ordersNoAccount: (signupUrl: string) => `អ្នកមិនទាន់មានគណនីនៅឡើយទេ។ បង្កើតគណនីនៅទីនេះ៖ ${signupUrl}`,
   ordersEmpty: (shopUrl: string) => `អ្នកមិនទាន់បានបញ្ជាទិញអ្វីនៅឡើយទេ។ ចាប់ផ្ដើមនៅទីនេះ៖ ${shopUrl}`,
   ordersTapPrompt: 'ការបញ្ជាទិញចុងក្រោយរបស់អ្នក។ ចុចមួយដើម្បីបើក៖',
@@ -170,6 +179,7 @@ const km: typeof en = {
   commandDescriptions: {
     shop: 'បើកហាង',
     orders: 'មើលការបញ្ជាទិញចុងក្រោយរបស់ខ្ញុំ',
+    profile: 'មើលគណនីដែលបានភ្ជាប់ និងលេខសម្គាល់របស់ខ្ញុំ',
     language: 'ប្ដូរភាសា (English / ខ្មែរ)',
     help: 'អ្វីដែលបូតនេះអាចធ្វើបាន',
   },
