@@ -58,8 +58,8 @@ const en = {
   welcomeBack: (name: string) => `Welcome back, ${name}! 👋`,
   shopPrompt: 'Tap below to open the store.',
   shopLink: (url: string) => `Shop at ${url}`,
-  profile: (name: string, accountId: string, telegramUserId: number) =>
-    `Your Cambo Keyboard Supply profile\n\nName: ${name}\nCambo account ID: ${accountId}\nTelegram user ID: ${telegramUserId}`,
+  profile: (name: string, telegramUserId: number, deliveredOrders: number) =>
+    `Your Cambo Keyboard Supply profile\n\nName: ${name}\nTelegram user ID: ${telegramUserId}\nTotal delivered orders: ${deliveredOrders}`,
   profileNoAccount:
     'This Telegram account has no active Cambo Keyboard Supply profile. New customers can use /start to create an account.',
   ordersNoAccount: (signupUrl: string) =>
@@ -84,7 +84,7 @@ const en = {
   commandDescriptions: {
     shop: 'Open the store',
     orders: 'See my latest orders',
-    profile: 'See my linked account and IDs',
+    profile: 'See my profile and delivered order count',
     language: 'Switch language (English / ខ្មែរ)',
     help: 'What this bot can do',
   } satisfies Record<BotCommand, string>,
@@ -154,8 +154,8 @@ const km: typeof en = {
   welcomeBack: (name: string) => `សូមស្វាគមន៍ការត្រឡប់មកវិញ, ${name}! 👋`,
   shopPrompt: 'សូមចុចខាងក្រោមដើម្បីបើកហាង។',
   shopLink: (url: string) => `ទិញទំនិញនៅ ${url}`,
-  profile: (name: string, accountId: string, telegramUserId: number) =>
-    `ប្រវត្តិរូប Cambo Keyboard Supply របស់អ្នក\n\nឈ្មោះ៖ ${name}\nលេខសម្គាល់គណនី Cambo៖ ${accountId}\nលេខសម្គាល់អ្នកប្រើ Telegram៖ ${telegramUserId}`,
+  profile: (name: string, telegramUserId: number, deliveredOrders: number) =>
+    `ប្រវត្តិរូប Cambo Keyboard Supply របស់អ្នក\n\nឈ្មោះ៖ ${name}\nលេខសម្គាល់អ្នកប្រើ Telegram៖ ${telegramUserId}\nការបញ្ជាទិញដែលបានដឹកដល់សរុប៖ ${deliveredOrders}`,
   profileNoAccount:
     'គណនី Telegram នេះមិនមានប្រវត្តិរូប Cambo Keyboard Supply ដែលកំពុងប្រើប្រាស់ទេ។ អតិថិជនថ្មីអាចប្រើ /start ដើម្បីបង្កើតគណនី។',
   ordersNoAccount: (signupUrl: string) => `អ្នកមិនទាន់មានគណនីនៅឡើយទេ។ បង្កើតគណនីនៅទីនេះ៖ ${signupUrl}`,
@@ -179,7 +179,7 @@ const km: typeof en = {
   commandDescriptions: {
     shop: 'បើកហាង',
     orders: 'មើលការបញ្ជាទិញចុងក្រោយរបស់ខ្ញុំ',
-    profile: 'មើលគណនីដែលបានភ្ជាប់ និងលេខសម្គាល់របស់ខ្ញុំ',
+    profile: 'មើលប្រវត្តិរូប និងចំនួនការបញ្ជាទិញដែលបានដឹកដល់',
     language: 'ប្ដូរភាសា (English / ខ្មែរ)',
     help: 'អ្វីដែលបូតនេះអាចធ្វើបាន',
   },

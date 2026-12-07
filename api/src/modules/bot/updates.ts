@@ -210,9 +210,12 @@ async function handleProfile(deps: AppDeps, msg: TgMessage, say: Say, lang: Lang
   const telegramUserId = msg.from!.id;
   const user = await deps.prisma.user.findUnique({
     where: { telegramUserId: BigInt(telegramUserId), disabledAt: null },
-    select: { id: true, name: true },
+    select: {
+      name: true,
+      _count: { select: { orders: { where: { status: 'DELIVERED' } } } },
+    },
   });
-  say(msg.chat.id, user ? s.profile(user.name, user.id, telegramUserId) : s.profileNoAccount);
+  say(msg.chat.id, user ? s.profile(user.name, telegramUserId, user._count.orders) : s.profileNoAccount);
 }
 
 async function handleOrders(deps: AppDeps, msg: TgMessage, say: Say, lang: Lang) {

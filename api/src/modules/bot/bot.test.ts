@@ -110,16 +110,45 @@ describe('bot commands (answered by the api, sent by the notification service)',
     expect((await ask(ctx, '/orders'))[0]!.text).toContain("haven't ordered");
   });
 
-  it('/profile shows the linked account name and both IDs in the selected language', async () => {
+  it('/profile shows the Telegram user ID and counts only the linked account’s delivered orders', async () => {
     const telegramUserId = 4_000_000_001;
     const user = await createUser(ctx.prisma, { telegramUserId, name: 'Dara' });
+    const [empty] = await ask(ctx, '/profile', telegramUserId);
+    expect(empty!.text).toContain('Total delivered orders: 0');
+
+    const otherUser = await createUser(ctx.prisma);
+    const orders = [
+      { userId: user.id, status: 'DELIVERED' },
+      { userId: user.id, status: 'DELIVERED' },
+      { userId: user.id, status: 'SHIPPING' },
+      { userId: user.id, status: 'CANCELLED' },
+      { userId: otherUser.id, status: 'DELIVERED' },
+    ] as const;
+    await ctx.prisma.order.createMany({
+      data: orders.map((order) => ({
+        ...order,
+        contactName: 'Dara',
+        contactPhone: user.phone,
+        region: 'PHNOM_PENH',
+        deliveryService: 'VET',
+        addressLine: 'A',
+        subtotalCents: 600,
+        deliveryFeeCents: 150,
+        totalCents: 750,
+      })),
+    });
+
     const [reply] = await ask(ctx, '/profile', telegramUserId);
-    expect(reply).toMatchObject({ type: 'send', chatId: telegramUserId });
-    expect(reply!.text).toContain(`Name: Dara\nCambo account ID: ${user.id}\nTelegram user ID: ${telegramUserId}`);
+    expect(reply).toMatchObject({
+      type: 'send',
+      chatId: telegramUserId,
+      text: `Your Cambo Keyboard Supply profile\n\nName: Dara\nTelegram user ID: ${telegramUserId}\nTotal delivered orders: 2`,
+    });
 
     await ask(ctx, '/language km', telegramUserId);
     const [khmer] = await ask(ctx, '/profile', telegramUserId);
     expect(khmer!.text).toContain(`លេខសម្គាល់អ្នកប្រើ Telegram៖ ${telegramUserId}`);
+    expect(khmer!.text).toContain('ការបញ្ជាទិញដែលបានដឹកដល់សរុប៖ 2');
   });
 
   it('/profile keeps account details private when the sender has no active link', async () => {

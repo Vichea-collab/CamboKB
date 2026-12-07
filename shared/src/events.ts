@@ -266,7 +266,7 @@ export type TelegramLanguageReply = z.infer<typeof telegramLanguageReplySchema>;
 export const BOT_COMMANDS = [
   { command: 'shop', description: 'Open the store' },
   { command: 'orders', description: 'See my latest orders' },
-  { command: 'profile', description: 'See my linked account and IDs' },
+  { command: 'profile', description: 'See my profile and delivered order count' },
   { command: 'language', description: 'Switch language (English / ខ្មែរ)' },
   { command: 'help', description: 'What this bot can do' },
 ] as const;
