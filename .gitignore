@@ -9,6 +9,7 @@ uploads/
 coverage/
 playwright-report/
 test-results/
+/slides/
 *.log
 .DS_Store
 scrape/cambokb-scrape.zip
