@@ -12,6 +12,7 @@ import { useDocumentTitle } from '../../shared/lib/useDocumentTitle';
 import { useUi } from '../../shared/lib/ui-store';
 import { ChevronRight, LayoutDashboard } from 'lucide-react';
 import { ErrorState, LoadingState, PageHeader, Section } from '../../shared/ui/Page';
+import { LoginHistory } from './LoginHistory';
 
 type Profile = {
   user: PublicUser;
@@ -66,6 +67,7 @@ export default function ProfilePage() {
             </button>
           </div>
         </Section>
+        <LoginHistory userId={profile.data.user.id} />
       </div>
     </div>
   );

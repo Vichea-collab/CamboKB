@@ -16,14 +16,12 @@ describe('brand mark in a crowded phone header', () => {
     expect(wordmark().className).not.toContain('max-[429px]:sr-only');
   });
 
-  it('shows only the logo on phones when the header also carries the account, orders and cart buttons', () => {
+  it('labels the home link for screen readers when the visible wordmark is hidden', () => {
     render(
       <MemoryRouter>
-        <BrandMark compact />
+        <BrandMark />
       </MemoryRouter>,
     );
-    expect(wordmark().className).toContain('max-[429px]:sr-only');
-    // Still a labelled link for screen readers, and the name stays in the page for them.
     expect(screen.getByRole('link', { name: 'Cambo Keyboard Supply home' })).toHaveAttribute('href', '/');
   });
 });

@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTestApp, createUser, loginAs, resetDb, sessionCookieFor, testConfig, WEB_ORIGIN } from '../../../test/helpers';
+import { createSession, SESSION_COOKIE } from './sessions';
 
 const post = (app: Parameters<typeof request>[0], path: string) =>
   request(app).post(path).set('Origin', WEB_ORIGIN);
@@ -42,6 +43,53 @@ describe('sessions', () => {
     const agent = await loginAs(ctx.app, u.phone);
     expect((await agent.post('/api/v1/auth/logout').set('Origin', WEB_ORIGIN)).status).toBe(204);
     expect((await agent.get('/api/v1/auth/me')).status).toBe(401);
+  });
+
+  it('lists only the signed-in user’s ten latest sign-ins, including ended sessions', async () => {
+    const user = await createUser(ctx.prisma);
+    const other = await createUser(ctx.prisma);
+    const current = await createSession(ctx.prisma, user.id, {
+      ip: '192.0.2.1',
+      userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/131.0.0.0 Safari/537.36',
+    }, 30);
+    const previous = await createSession(ctx.prisma, user.id, {
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Version/18.0 Safari/604.1',
+    }, 30);
+    const startedAt = new Date('2026-12-10T04:32:00.000Z');
+    const previousStart = new Date('2026-12-09T17:32:00.000Z');
+    await ctx.prisma.session.update({ where: { id: current.sessionId }, data: { createdAt: startedAt } });
+    await ctx.prisma.session.update({
+      where: { id: previous.sessionId },
+      data: { createdAt: previousStart, expiresAt: previousStart, revokedAt: startedAt },
+    });
+    const otherSession = await createSession(ctx.prisma, other.id, {}, 30);
+    await ctx.prisma.session.update({
+      where: { id: otherSession.sessionId },
+      data: { createdAt: new Date('2026-12-10T04:33:00.000Z') },
+    });
+    await ctx.prisma.session.createMany({
+      data: Array.from({ length: 10 }, (_, i) => ({
+        userId: user.id,
+        tokenHash: `past-session-${i}`,
+        createdAt: new Date(Date.UTC(2026, 10, 1 + i)),
+        expiresAt: previousStart,
+      })),
+    });
+
+    const path = '/api/v1/me/login-history';
+    await request(ctx.app).get(path).expect(401);
+    const response = await request(ctx.app).get(path)
+      .set('Cookie', `${SESSION_COOKIE}=${current.token}`)
+      .expect('Cache-Control', 'no-store')
+      .expect(200);
+    expect(response.body.items).toHaveLength(10);
+    expect(response.body.items.slice(0, 2)).toEqual([
+      { id: current.sessionId, browser: 'Chrome', operatingSystem: 'macOS', startedAt: startedAt.toISOString(), isCurrent: true },
+      { id: previous.sessionId, browser: 'Safari', operatingSystem: 'iOS', startedAt: previousStart.toISOString(), isCurrent: false },
+    ]);
+    expect(response.body.items.at(-1)).toMatchObject({
+      browser: null, operatingSystem: null, startedAt: '2026-11-03T00:00:00.000Z', isCurrent: false,
+    });
   });
 
   it('logout-all revokes every session', async () => {

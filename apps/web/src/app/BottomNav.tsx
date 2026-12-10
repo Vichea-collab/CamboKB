@@ -1,18 +1,10 @@
 import { Headset, Home, Package, ShoppingBag, UserRound, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { NavLink, useLocation } from 'react-router';
+import { NavLink } from 'react-router';
 import { useMe } from '../features/auth/auth';
 import { useCart } from '../features/cart/cart-store';
 import { t } from '../shared/lib/strings';
 import { useUi } from '../shared/lib/ui-store';
-
-/**
- * Pages that already have a bottom bar of their own (product: add to cart, checkout: place order) or are a
- * focused form (log in, sign up) don't get the navigation, so two bars never stack.
- */
-const NO_NAV = /^\/(products\/|checkout|orders\/|login)/;
-
-export const useBottomNavVisible = () => !NO_NAV.test(useLocation().pathname);
 
 const cell = 'group relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold outline-none';
 
@@ -45,11 +37,9 @@ function Tab({ to, end, icon, label }: { to: string; end?: boolean; icon: Lucide
  * with the cart as a raised yellow key in the middle. Tablets and desktops use the header.
  */
 export function BottomNav() {
-  const visible = useBottomNavVisible();
   const me = useMe();
   const count = useCart((s) => s.count());
   const openCart = useUi((s) => s.openCart);
-  if (!visible) return null;
   return (
     <nav
       aria-label={t.nav.main}
@@ -58,12 +48,12 @@ export function BottomNav() {
       <Tab to="/" end icon={Home} label={t.nav.home} />
       <Tab to="/contact" icon={Headset} label={t.nav.contact} />
       <button type="button" onClick={openCart} aria-label={t.nav.cartLabel(count)} className={`${cell} text-yellow`}>
-        <span className="relative -mt-6 grid size-14 place-items-center rounded-full bg-yellow text-yellow-ink shadow-[0_4px_0_0_var(--color-yellow-edge),0_8px_18px_-4px_rgb(0_0_0/0.55)] ring-4 ring-surface transition-transform duration-100 group-active:translate-y-1 group-active:shadow-[0_0_0_0_var(--color-yellow-edge)] group-focus-visible:ring-yellow">
+        <span className="store-nav-cart relative grid place-items-center rounded-full bg-yellow text-yellow-ink shadow-[0_4px_0_0_var(--color-yellow-edge),0_8px_18px_-4px_rgb(0_0_0/0.55)] ring-4 ring-surface transition-transform duration-100 group-active:translate-y-1 group-active:shadow-[0_0_0_0_var(--color-yellow-edge)] group-focus-visible:ring-yellow">
           <ShoppingBag className="size-6" strokeWidth={2.4} aria-hidden />
           {count > 0 && (
             <span
               key={count}
-              className="bump absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-bg px-1 text-[11px] font-extrabold leading-5 text-yellow tabular-nums ring-2 ring-yellow"
+              className="store-nav-cart-count bump absolute grid place-items-center rounded-full bg-bg font-extrabold text-yellow tabular-nums ring-2 ring-yellow"
             >
               {count > 99 ? '99+' : count}
             </span>

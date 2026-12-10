@@ -6,15 +6,10 @@ import { useCart } from '../features/cart/cart-store';
 import { useWishlist } from '../features/wishlist/wishlist-store';
 import { t } from '../shared/lib/strings';
 import { useUi } from '../shared/lib/ui-store';
-import { useBottomNavVisible } from './BottomNav';
 import { LanguageToggle } from './LanguageToggle';
 import { brandParts } from '../shared/ui/Wordmark';
 
-/**
- * `compact`: the header also carries account, orders and cart (the pages without a bottom bar), so on a phone
- * only the logo is shown. Otherwise the buttons would be drawn over the name.
- */
-export function BrandMark({ tagline = true, compact = false }: { tagline?: boolean; compact?: boolean }) {
+export function BrandMark({ tagline = true }: { tagline?: boolean }) {
   const { first, last } = brandParts();
   return (
     <Link
@@ -27,7 +22,7 @@ export function BrandMark({ tagline = true, compact = false }: { tagline?: boole
         alt=""
         className="size-10 rounded-xl border border-line shadow-pop sm:size-11"
       />
-      <span className={`flex flex-col ${compact ? 'max-[429px]:sr-only' : 'max-[339px]:sr-only'}`}>
+      <span className="flex flex-col max-[339px]:sr-only">
         <span className="font-display text-[1.05rem] font-extrabold leading-[1.08] tracking-[-0.02em] sm:text-[1.5rem] sm:leading-none sm:tracking-[-0.03em]">
           <span className="block sm:inline">{first} </span>
           <span className="block text-yellow sm:inline">{last}</span>
@@ -78,15 +73,12 @@ export function Header() {
   const openCart = useUi((s) => s.openCart);
   const me = useMe();
   const hidden = useHideOnScroll();
-  // On phones the bottom bar carries account and cart, so the header drops them there (not where the bar is hidden).
-  const navShown = useBottomNavVisible();
-  const phoneBar = navShown ? 'max-md:hidden' : '';
   return (
     <header
       className={`sticky top-0 z-40 border-b border-line/70 bg-bg/85 backdrop-blur-md transition-transform duration-200 motion-reduce:transition-none ${hidden ? '-translate-y-full' : ''}`}
     >
       <div className="mx-auto flex h-14 w-full max-w-[1240px] items-center justify-between gap-3 px-3 min-[360px]:px-4 sm:h-16 sm:px-6 lg:px-8">
-        <BrandMark compact={!navShown} />
+        <BrandMark />
         <nav className="flex items-center gap-1 min-[360px]:gap-2">
           {me.data?.role === 'ADMIN' && (
             <Link to="/admin" className="chip hidden sm:inline-flex">
@@ -113,7 +105,7 @@ export function Header() {
           {me.data && (
             <Link
               to="/account/orders"
-              className={`btn-icon ${phoneBar}`}
+              className="btn-icon max-md:hidden"
               aria-label={t.account.orders}
               title={t.account.orders}
             >
@@ -122,7 +114,7 @@ export function Header() {
           )}
           <Link
             to={me.data ? '/account' : '/login'}
-            className={`btn-icon ${phoneBar}`}
+            className="btn-icon max-md:hidden"
             aria-label={me.data ? t.nav.account : t.nav.login}
             title={me.data ? t.nav.account : t.nav.login}
           >
@@ -130,7 +122,7 @@ export function Header() {
           </Link>
           <button
             onClick={openCart}
-            className={`relative grid size-10 place-items-center rounded-full border border-yellow/40 bg-yellow/10 text-yellow transition-colors hover:bg-yellow/20 ${phoneBar}`}
+            className="relative grid size-10 place-items-center rounded-full border border-yellow/40 bg-yellow/10 text-yellow transition-colors hover:bg-yellow/20 max-md:hidden"
             aria-label={t.nav.cartLabel(count)}
           >
             <ShoppingBag className="size-[18px]" strokeWidth={2.2} aria-hidden />

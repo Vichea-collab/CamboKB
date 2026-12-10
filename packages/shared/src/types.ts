@@ -24,5 +24,13 @@ export type PublicUser = {
   telegramUsername: string | null;
 };
 
+export type LoginHistoryEntry = {
+  id: string;
+  browser: string | null;
+  operatingSystem: string | null;
+  startedAt: string;
+  isCurrent: boolean;
+};
+
 /** A product with this many left (or fewer) counts as low stock: the dashboard lists it and the owner is warned. */
 export const LOW_STOCK_THRESHOLD = 1;

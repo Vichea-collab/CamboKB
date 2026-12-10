@@ -5,33 +5,13 @@ import type { Request } from 'express';
 import type { AppDeps } from '../../http/app';
 import { AppError } from '../../http/errors';
 import type { TgUser } from '../../integrations/telegram/types';
+import { describeBrowser } from './browser';
 import { randomToken, sha256 } from './sessions';
 
 export const TG_REQUEST_COOKIE = 'cs_tg_req';
 export const TG_REQUEST_TTL_MS = 10 * 60 * 1000;
 /** A login link is only good for a few minutes: the person is sitting at the page waiting. */
 export const LOGIN_REQUEST_TTL_MS = 5 * 60 * 1000;
-
-/** "Chrome on Android": enough for the person to recognise their own browser in the bot's message. */
-export function describeBrowser(userAgent: string | undefined): string {
-  const ua = userAgent ?? '';
-  const browser =
-    /Edg\//.test(ua) ? 'Edge'
-    : /OPR\/|Opera/.test(ua) ? 'Opera'
-    : /SamsungBrowser/.test(ua) ? 'Samsung Internet'
-    : /Firefox\/|FxiOS/.test(ua) ? 'Firefox'
-    : /Chrome\/|CriOS/.test(ua) ? 'Chrome'
-    : /Safari\//.test(ua) ? 'Safari'
-    : 'a browser';
-  const os =
-    /Android/.test(ua) ? 'Android'
-    : /iPhone|iPad|iPod/.test(ua) ? 'iOS'
-    : /Windows/.test(ua) ? 'Windows'
-    : /Mac OS X|Macintosh/.test(ua) ? 'macOS'
-    : /Linux/.test(ua) ? 'Linux'
-    : '';
-  return os ? `${browser} on ${os}` : browser;
-}
 
 export async function startTelegramAuth(
   { prisma, config }: AppDeps,

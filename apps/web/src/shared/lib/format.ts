@@ -10,5 +10,5 @@ export const formatDateTime = (iso: string) =>
 export const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString(intlLocale(), { timeZone: TZ, dateStyle: 'medium' });
 /** 14:05 */
-export const formatTime = (iso: string) =>
-  new Date(iso).toLocaleTimeString(intlLocale(), { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
+export const formatTime = (iso: string, hourCycle?: Intl.DateTimeFormatOptions['hourCycle']) =>
+  new Date(iso).toLocaleTimeString(intlLocale(), { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle });

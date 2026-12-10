@@ -96,7 +96,7 @@ export default function ProductDetail() {
             <WishlistButton product={p} variant="page" className="sm:ml-auto" />
           </div>
 
-          <div className="bottom-bar [--bar-pad:0.75rem] [--bar-under:var(--color-bg)] fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-line bg-bg/95 px-4 py-3 backdrop-blur md:static md:after:hidden md:mt-6 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
+          <div className="store-action-bar bottom-bar fixed inset-x-0 z-30 flex items-center gap-3 border-t border-line bg-bg/95 px-4 pt-3 backdrop-blur md:static md:mt-6 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none md:after:hidden">
             {!p.isSoldOut && (
               <QtyStepper
                 value={qty}

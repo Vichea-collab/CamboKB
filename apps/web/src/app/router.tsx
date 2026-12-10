@@ -51,40 +51,56 @@ function ErrorPage({ notFound = false }: { notFound?: boolean }) {
   );
 }
 
+const adminLoading = (
+  <StoreLayout>
+    <LoadingState shape="admin" />
+  </StoreLayout>
+);
+
 export const router = createBrowserRouter([
   {
     element: <StoreLayout />,
     errorElement: <ErrorPage />,
     children: [
-      { index: true, element: <Home /> },
-      { path: 'products/:slug', element: <ProductDetail /> },
-      { path: 'checkout', element: authed(<Checkout />, 'checkout') },
-      { path: 'orders/:number/pay', element: authed(<PayPage />, 'pay') },
-      { path: 'orders/:number/success', element: authed(<OrderSuccess />, 'order') },
-      { path: 'login', element: page(<Login />, 'login') },
-      // One page logs in and signs up; old links and bookmarks land there, keeping ?next= and ?t=.
-      { path: 'signup', element: <ToLogin /> },
-      { path: 'forgot-password', element: <ToLogin /> },
-      { path: 'account', element: authed(<Profile />, 'profile') },
-      { path: 'account/orders', element: authed(<Orders />, 'listPage') },
-      { path: 'account/orders/:number', element: authed(<OrderDetail />, 'order') },
-      { path: 'account/orders/:number/invoice', element: authed(<Invoice />, 'sheetPage') },
-      { path: 'wishlist', element: page(<Wishlist />, 'page') },
-      { path: 'contact', element: page(<Contact />, 'info') },
-      { path: 'delivery', element: page(<Delivery />, 'info') },
-      { path: 'warranty', element: page(<Warranty />, 'info') },
-      { path: 'privacy', element: page(<Privacy />, 'info') },
-      { path: '*', element: <ErrorPage notFound /> },
+      {
+        errorElement: <ErrorPage />,
+        children: [
+          { index: true, element: <Home /> },
+          { path: 'products/:slug', element: <ProductDetail /> },
+          { path: 'checkout', element: authed(<Checkout />, 'checkout') },
+          { path: 'orders/:number/pay', element: authed(<PayPage />, 'pay') },
+          { path: 'orders/:number/success', element: authed(<OrderSuccess />, 'order') },
+          { path: 'login', element: page(<Login />, 'login') },
+          // One page logs in and signs up; old links and bookmarks land there, keeping ?next= and ?t=.
+          { path: 'signup', element: <ToLogin /> },
+          { path: 'forgot-password', element: <ToLogin /> },
+          { path: 'account', element: authed(<Profile />, 'profile') },
+          { path: 'account/orders', element: authed(<Orders />, 'listPage') },
+          { path: 'account/orders/:number', element: authed(<OrderDetail />, 'order') },
+          { path: 'account/orders/:number/invoice', element: authed(<Invoice />, 'sheetPage') },
+          { path: 'wishlist', element: page(<Wishlist />, 'page') },
+          { path: 'contact', element: page(<Contact />, 'info') },
+          { path: 'delivery', element: page(<Delivery />, 'info') },
+          { path: 'warranty', element: page(<Warranty />, 'info') },
+          { path: 'privacy', element: page(<Privacy />, 'info') },
+          { path: '*', element: <ErrorPage notFound /> },
+        ],
+      },
     ],
   },
   {
     path: '/admin/*',
-    errorElement: <ErrorPage />,
-    element: page(
-      <RequireAdmin loading={<LoadingState shape="admin" />}>
-        <AdminApp />
-      </RequireAdmin>,
-      'admin',
+    errorElement: (
+      <StoreLayout>
+        <ErrorPage />
+      </StoreLayout>
+    ),
+    element: (
+      <Suspense fallback={adminLoading}>
+        <RequireAdmin loading={adminLoading}>
+          <AdminApp />
+        </RequireAdmin>
+      </Suspense>
     ),
   },
 ]);

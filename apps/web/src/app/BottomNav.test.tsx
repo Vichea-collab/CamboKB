@@ -74,10 +74,10 @@ describe('shop bottom navigation (phones)', () => {
   });
 
   it.each(['/products/attack-shark-x11-white', '/checkout', '/orders/CS-250001/pay', '/orders/CS-250001/success', '/login'])(
-    'gets out of the way on %s, which has its own bottom bar or is a focused form',
+    'stays available on %s',
     (path) => {
       show(path);
-      expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
+      expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
     },
   );
 

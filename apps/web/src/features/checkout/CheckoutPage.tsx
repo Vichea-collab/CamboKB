@@ -183,7 +183,7 @@ export default function Checkout() {
   };
 
   return (
-    <form onSubmit={onSubmit} className="pb-28 lg:pb-0" noValidate>
+    <form onSubmit={onSubmit} className="md:pb-28 lg:pb-0" noValidate>
       <PageHeader title={t.checkout.title} back={{ to: '/', label: t.product.backToShop }} />
 
       {/* Phones: the order stays in view at the top, folded away until you want to check it. */}
@@ -431,7 +431,7 @@ export default function Checkout() {
                     ? (quote.error as Error).message
                     : undefined)}
               </FormError>
-              <div className="bottom-bar [--bar-pad:0.75rem] fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 px-4 py-3 backdrop-blur lg:static lg:after:hidden lg:border-0 lg:bg-transparent lg:p-0">
+              <div className="store-action-bar bottom-bar [--bar-pad:0.75rem] fixed inset-x-0 z-30 border-t border-line bg-surface/95 px-4 pt-3 backdrop-blur lg:static lg:after:hidden lg:border-0 lg:bg-transparent lg:p-0">
                 <button type="submit" className="btn-primary w-full" disabled={!canSubmit}>
                   {placing ? t.checkout.placing : t.checkout.confirm}
                 </button>

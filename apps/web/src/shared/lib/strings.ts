@@ -194,6 +194,14 @@ const en = {
     signOutTitle: 'Sign out',
     signOutHint: 'Signs you out on all your other phones and computers.',
     phoneChanged: 'Phone number updated',
+    loginHistory: 'Sign-in history',
+    loginHistoryTimezone: 'Cambodia time (UTC+7)',
+    loginHistoryError: "Couldn't load sign-in history.",
+    noLoginHistory: 'No recent sign-ins.',
+    currentSession: 'This session',
+    loginDevice: (browser: string | null, operatingSystem: string | null) =>
+      operatingSystem ? `${browser ?? 'Unknown browser'} on ${operatingSystem}` : browser ?? 'Unknown device',
+    loginStarted: (date: string, time: string) => `Started ${date} at ${time}`,
   },
   checkout: {
     title: 'Checkout',
@@ -563,6 +571,14 @@ const km: Strings = {
     signOutTitle: 'ចាកចេញ',
     signOutHint: 'នឹងចាកចេញពីទូរស័ព្ទ និងកុំព្យូទ័រផ្សេងទៀតទាំងអស់របស់អ្នក។',
     phoneChanged: 'បានប្ដូរលេខទូរស័ព្ទ',
+    loginHistory: 'ប្រវត្តិចូលគណនី',
+    loginHistoryTimezone: 'ម៉ោងនៅកម្ពុជា (UTC+7)',
+    loginHistoryError: 'មិនអាចផ្ទុកប្រវត្តិចូលគណនីបានទេ។',
+    noLoginHistory: 'មិនមានការចូលគណនីថ្មីៗទេ។',
+    currentSession: 'ការចូលគណនីបច្ចុប្បន្ន',
+    loginDevice: (browser: string | null, operatingSystem: string | null) =>
+      operatingSystem ? `${browser ?? 'កម្មវិធីរុករកមិនស្គាល់'} លើ ${operatingSystem}` : browser ?? 'ឧបករណ៍មិនស្គាល់',
+    loginStarted: (date: string, time: string) => `ចូលនៅថ្ងៃទី ${date} ម៉ោង ${time}`,
   },
   checkout: {
     title: 'ទូទាត់',
