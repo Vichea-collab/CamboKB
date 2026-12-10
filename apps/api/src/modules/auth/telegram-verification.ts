@@ -115,7 +115,7 @@ export async function consumeVerifiedRequest(
   const notVerified = new AppError(
     409,
     'TELEGRAM_NOT_VERIFIED',
-    'Phone verification is missing or expired. Please start again.',
+    'Couldn’t complete verification. Start again.',
   );
   if (req.cookies?.[TG_REQUEST_COOKIE] !== requestId) throw notVerified;
   const { count } = await tx.telegramAuthRequest.updateMany({

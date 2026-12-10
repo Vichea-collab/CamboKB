@@ -62,7 +62,7 @@ export function BottomNav() {
         <Label>{t.nav.cart}</Label>
       </button>
       <Tab to="/account/orders" icon={Package} label={t.nav.ordersTab} />
-      {/* Only a confirmed guest sees "Log in": while the session is loading, nobody gets a wrong label. */}
+      {/* Only show "Sign in" after confirming there is no session. */}
       {me.data === null ? <Tab to="/login" icon={UserRound} label={t.nav.login} /> : <Tab to="/account" end icon={UserRound} label={t.nav.account} />}
     </nav>
   );

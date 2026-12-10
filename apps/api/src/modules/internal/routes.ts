@@ -39,7 +39,7 @@ export function internalRouter(deps: AppDeps): Router {
     },
   );
 
-  // Someone tapped "Log me in" / "Not me" under a login message. Telegram's id of the person is checked
+  // Someone tapped "Sign in" / "Not me" under a sign-in message. Telegram's id of the person is checked
   // against the Telegram account the request was opened by.
   r.post('/telegram/login-confirm', validate({ body: loginConfirmRequestSchema }), async (req, res) => {
     res.json(await confirmLogin(deps, req.valid.body as z.infer<typeof loginConfirmRequestSchema>));

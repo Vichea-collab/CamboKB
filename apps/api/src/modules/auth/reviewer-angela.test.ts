@@ -209,7 +209,7 @@ describe('Reviewer Angela — Telegram-only login checklist', () => {
       await ctx.prisma.user.update({ where: { id: u.id }, data: { disabledAt: new Date() } });
       const { agent, requestId, token } = await startLogin(ctx);
       await sendStart(ctx, 12345, token);
-      expect(lastText()).toMatch(/couldn't verify/);
+      expect(lastText()).toMatch(/couldn't verify/i);
       expect((await complete(agent, requestId)).status).toBe(409);
     });
 
@@ -249,7 +249,7 @@ describe('Reviewer Angela — Telegram-only login checklist', () => {
       const { agent, requestId, token } = await startLogin(ctx);
       await sendStart(ctx, 12345, token);
       await sendContact(ctx, 12345, '85512999888');
-      expect(lastText()).toMatch(/contact the shop/);
+      expect(lastText()).toMatch(/contact the shop/i);
       expect((await complete(agent, requestId)).status).toBe(409);
     });
 

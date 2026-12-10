@@ -289,7 +289,7 @@ describe('bot commands (answered by the api, sent by the notification service)',
         },
       });
     expect(group.body.actions).toEqual([]);
-    expect((await ask(ctx, 'hello', TG_ID + 1))[0]!.text).toContain('share your phone number');
+    expect((await ask(ctx, 'hello', TG_ID + 1))[0]!.text).toContain('Share your phone number to sign up.');
   });
 
   it('a name or browser with < or & in it cannot break the login question (it is HTML, for the bold code)', async () => {

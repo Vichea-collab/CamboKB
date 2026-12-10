@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { isApiError } from '../../shared/lib/api';
 import { t } from '../../shared/lib/strings';
 import { isTelegramMiniApp, openTelegramChat } from '../../shared/lib/telegram';
 import { Spinner } from '../../shared/ui/Page';
@@ -96,7 +97,11 @@ export function TelegramStep({
       )}
       {tg.status === 'error' && (
         <p role="alert" className="text-sm font-medium text-danger">
-          {(tg.error as Error)?.message ?? t.common.error}
+          {isApiError(tg.error, 'RATE_LIMITED')
+            ? t.auth.tooMany
+            : isApiError(tg.error)
+              ? tg.error.message
+              : t.common.error}
         </p>
       )}
       <button

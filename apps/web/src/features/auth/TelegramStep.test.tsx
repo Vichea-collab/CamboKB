@@ -15,7 +15,7 @@ describe('TelegramStep while waiting', () => {
     expect(screen.queryByText('Nothing happening?')).not.toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(25_000));
     expect(screen.getByText('Nothing happening?')).toBeInTheDocument();
-    expect(screen.getByText(/press Start/i)).toBeInTheDocument();
+    expect(screen.getByText(/tap Start/i)).toBeInTheDocument();
     expect(screen.getByText(/blocked the bot/i)).toBeInTheDocument();
   });
 
@@ -27,6 +27,6 @@ describe('TelegramStep while waiting', () => {
   it('shows the code the bot shows, so the customer can tell it is their own request', () => {
     render(<TelegramStep tg={{ ...waiting, matchCode: '47' }} startLabel="Continue with Telegram" />);
     expect(screen.getByText('47')).toBeInTheDocument();
-    expect(screen.getByText(/Only confirm if they match/)).toBeInTheDocument();
+    expect(screen.getByText('Confirm only if this code matches the one in Telegram.')).toBeInTheDocument();
   });
 });

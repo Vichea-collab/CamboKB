@@ -71,6 +71,7 @@ describe('sessions', () => {
       data: Array.from({ length: 10 }, (_, i) => ({
         userId: user.id,
         tokenHash: `past-session-${i}`,
+        userAgent: i === 9 ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Telegram/11.0' : null,
         createdAt: new Date(Date.UTC(2026, 10, 1 + i)),
         expiresAt: previousStart,
       })),
@@ -84,11 +85,12 @@ describe('sessions', () => {
       .expect(200);
     expect(response.body.items).toHaveLength(10);
     expect(response.body.items.slice(0, 2)).toEqual([
-      { id: current.sessionId, browser: 'Chrome', operatingSystem: 'macOS', startedAt: startedAt.toISOString(), isCurrent: true },
-      { id: previous.sessionId, browser: 'Safari', operatingSystem: 'iOS', startedAt: previousStart.toISOString(), isCurrent: false },
+      { id: current.sessionId, browser: 'Chrome', operatingSystem: 'macOS', isTelegramMiniApp: false, startedAt: startedAt.toISOString(), isCurrent: true },
+      { id: previous.sessionId, browser: 'Safari', operatingSystem: 'iOS', isTelegramMiniApp: false, startedAt: previousStart.toISOString(), isCurrent: false },
     ]);
+    expect(response.body.items[2]).toMatchObject({ browser: 'Telegram', operatingSystem: 'iOS', isTelegramMiniApp: false });
     expect(response.body.items.at(-1)).toMatchObject({
-      browser: null, operatingSystem: null, startedAt: '2026-11-03T00:00:00.000Z', isCurrent: false,
+      browser: null, operatingSystem: null, isTelegramMiniApp: false, startedAt: '2026-11-03T00:00:00.000Z', isCurrent: false,
     });
   });
 

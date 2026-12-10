@@ -40,7 +40,7 @@ const tgUser = (id: number) => ({ id, first_name: 'Dara', username: `dara${id}` 
 const sendStart = (ctx: Ctx, fromId: number, token: string) => webhook(ctx, { from: tgUser(fromId), text: `/start ${token}` });
 const sendContact = (ctx: Ctx, fromId: number, phone: string, contactUserId = fromId) =>
   webhook(ctx, { from: tgUser(fromId), contact: { phone_number: phone, first_name: 'Dara', user_id: contactUserId } });
-/** Tap "Log me in" (y) or "Not me" (n) as Telegram user `fromId`. */
+/** Tap "Sign in" (y) or "Not me" (n) as Telegram user `fromId`. */
 const tap = (ctx: Ctx, requestId: string, decision: 'y' | 'n', fromId: number, auth = INTERNAL_AUTH) =>
   request(ctx.app).post('/internal/telegram/login-confirm').set(auth).send({ requestId, telegramUserId: fromId, decision });
 
@@ -109,11 +109,13 @@ describe('Continue with Telegram (login by deep link)', () => {
       const { agent, requestId, token, res } = await startLogin(ctx);
 
       await sendStart(ctx, 777, token);
-      expect(lastText()).toContain('Log in to Cambo Keyboard Supply as Dara Sok?');
+      expect(lastText()).toContain('Sign in to Cambo Keyboard Supply as Dara Sok?');
       expect(lastText()).toContain('Chrome on Android');
       expect(lastText()).toContain(`\n\n<b>Code: ${res.body.matchCode}</b>\n\n`); // easy to compare: its own line, bold
-      expect(lastText()).toContain('Only tap if you are doing this right now');
-      expect(markupOf(said.at(-1))).toContain(`login:${requestId}:y`);
+      expect(lastText()).toContain('Confirm only if you started this sign-in.');
+      expect(said.at(-1)?.replyMarkup).toMatchObject({
+        inline_keyboard: [[{ text: '✅ Sign in', callback_data: `login:${requestId}:y` }, { text: '🚫 Not me' }]],
+      });
       expect(markupOf(said.at(-1))).toContain(`login:${requestId}:n`);
       expect((await statusOf(agent, requestId)).status).toBe('PENDING');
       // Not verified yet: the website cannot finish.
@@ -155,7 +157,7 @@ describe('Continue with Telegram (login by deep link)', () => {
       expect(res.body.outcome).toBe('declined');
       expect((await statusOf(agent, requestId)).status).toBe('EXPIRED');
       expect((await complete(agent, requestId)).status).toBe(409);
-      // And a later "Log me in" on the same message does nothing.
+      // And a later "Sign in" on the same message does nothing.
       expect((await tap(ctx, requestId, 'y', 777)).body.outcome).toBe('expired');
       expect((await complete(agent, requestId)).status).toBe(409);
     });
@@ -213,7 +215,7 @@ describe('Continue with Telegram (login by deep link)', () => {
       await ctx.prisma.user.update({ where: { id: u.id }, data: { disabledAt: new Date() } });
       const a = await startLogin(ctx);
       await sendStart(ctx, 777, a.token);
-      expect(lastText()).toMatch(/couldn't verify/);
+      expect(lastText()).toMatch(/couldn't verify/i);
       expect(markupOf(said.at(-1))).not.toContain('login:');
       expect((await complete(a.agent, a.requestId)).status).toBe(409);
 
@@ -277,7 +279,7 @@ describe('Continue with Telegram (login by deep link)', () => {
       const { agent, requestId, token } = await startLogin(ctx);
       await sendStart(ctx, 777, token);
       await sendContact(ctx, 777, '85512345678');
-      expect(lastText()).toMatch(/contact the shop/);
+      expect(lastText()).toMatch(/contact the shop/i);
       expect((await statusOf(agent, requestId)).status).toBe('EXPIRED');
       expect((await complete(agent, requestId)).status).toBe(409);
       expect((await ctx.prisma.user.findUniqueOrThrow({ where: { id: user.id } })).telegramUserId).toBe(555n);
@@ -299,7 +301,7 @@ describe('Continue with Telegram (login by deep link)', () => {
       const { agent, requestId, token } = await startLogin(ctx);
       await sendStart(ctx, 777, token);
       await sendContact(ctx, 777, '85512345678');
-      expect(lastText()).toMatch(/couldn't verify/);
+      expect(lastText()).toMatch(/couldn't verify/i);
       expect((await complete(agent, requestId)).status).toBe(409);
       expect((await ctx.prisma.user.findUniqueOrThrow({ where: { id: user.id } })).telegramUserId).toBeNull();
     });
@@ -322,7 +324,7 @@ describe('Continue with Telegram (login by deep link)', () => {
       const { requestId, token } = await startLogin(ctx);
       await sendStart(ctx, 777, token);
       await sendContact(ctx, 777, '85512345678');
-      expect(lastText()).toMatch(/Log me in/);
+      expect(lastText()).toContain('Tap “Sign in” on the message above.');
       expect((await ctx.prisma.telegramAuthRequest.findUniqueOrThrow({ where: { id: requestId } })).status).toBe('PENDING');
     });
   });
@@ -347,7 +349,7 @@ describe('Continue with Telegram (login by deep link)', () => {
       const { agent, requestId, token } = await startLogin(ctx);
       await sendStart(ctx, 888, token); // 888 is an unlinked stranger
       await sendContact(ctx, 888, '85512345678');
-      expect(lastText()).toMatch(/contact the shop/);
+      expect(lastText()).toMatch(/contact the shop/i);
       expect((await complete(agent, requestId)).status).toBe(409);
       expect((await ctx.prisma.user.findUniqueOrThrow({ where: { id: admin.id } })).telegramUserId).toBe(777n);
     });
@@ -365,7 +367,7 @@ describe('Continue with Telegram (login by deep link)', () => {
 
     it('creates the account and replies with a one-time link that logs in', async () => {
       await shareFirst();
-      expect(lastText()).toMatch(/Verified/);
+      expect(lastText()).toContain('Number verified. Tap below to sign in.');
       expect(lastText()).not.toMatch(/password/i);
       expect(linkToken()).toHaveLength(43);
       const user = await ctx.prisma.user.findUniqueOrThrow({ where: { phone: '+85512345678' } });

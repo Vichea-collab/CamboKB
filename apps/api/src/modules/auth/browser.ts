@@ -1,7 +1,8 @@
 export function parseBrowser(userAgent?: string | null) {
   const ua = userAgent ?? '';
   const browser =
-    /Edg(?:A|iOS)?\//.test(ua) ? 'Edge'
+    /\bTelegram(?:Webview)?\b/i.test(ua) ? 'Telegram'
+    : /Edg(?:A|iOS)?\//.test(ua) ? 'Edge'
     : /OPR\/|Opera/.test(ua) ? 'Opera'
     : /SamsungBrowser/.test(ua) ? 'Samsung Internet'
     : /Firefox\/|FxiOS/.test(ua) ? 'Firefox'

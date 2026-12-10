@@ -28,6 +28,7 @@ export type LoginHistoryEntry = {
   id: string;
   browser: string | null;
   operatingSystem: string | null;
+  isTelegramMiniApp: boolean;
   startedAt: string;
   isCurrent: boolean;
 };

@@ -29,7 +29,7 @@ export class ApiError extends Error {
 export interface ApiClient {
   /** A chat message: the api decides what to answer. */
   forwardUpdate(update: TelegramUpdateInput): Promise<BotAction[]>;
-  /** Someone tapped Log me in / Not me under a login message. */
+  /** Someone tapped Sign in / Not me under a sign-in message. */
   loginConfirm(body: LoginConfirmRequest): Promise<LoginConfirmReply>;
   /** Someone tapped a language button under /language. */
   setTelegramLanguage(body: TelegramLanguageRequest): Promise<TelegramLanguageReply>;

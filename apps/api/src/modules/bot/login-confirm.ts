@@ -4,7 +4,7 @@ import { botStrings, getTelegramLang } from './i18n';
 import { loginReturnUrl } from './updates';
 
 /**
- * Someone tapped "Log me in" or "Not me" under the login message in Telegram. The notification service passes on
+ * Someone tapped "Sign in" or "Not me" under the sign-in message in Telegram. The notification service passes on
  * Telegram's own id of whoever pressed the button; only the Telegram account this request was opened by may answer,
  * and only while it is still waiting. Nothing else makes a login request VERIFIED for a linked account.
  */

@@ -68,14 +68,21 @@ describe('POST /auth/telegram/webapp (store opened inside Telegram)', () => {
     ctx = await createTestApp({ config: withKey() });
   });
 
-  it('logs in the account linked to the Telegram user, with a session cookie', async () => {
+  it('logs in the linked account and identifies the Mini App session in its sign-in history', async () => {
     const user = await createUser(ctx.prisma, { telegramUserId: 777, phone: '+85512345678' });
     const agent = request.agent(ctx.app);
-    const res = await agent.post('/api/v1/auth/telegram/webapp').set('Origin', WEB_ORIGIN).send({ initData: signInitData(fieldsFor(777)) });
+    const res = await agent.post('/api/v1/auth/telegram/webapp')
+      .set('Origin', WEB_ORIGIN)
+      .set('User-Agent', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148')
+      .send({ initData: signInitData(fieldsFor(777)) });
     expect(res.status).toBe(200);
     expect(res.body.user).toMatchObject({ id: user.id, phone: '+85512345678' });
     expect(String(res.headers['set-cookie'])).toMatch(/cs_session=.*HttpOnly/);
     expect((await agent.get('/api/v1/auth/me')).body.user.id).toBe(user.id);
+    const history = await agent.get('/api/v1/me/login-history').expect(200);
+    expect(history.body.items).toMatchObject([
+      { browser: null, operatingSystem: 'iOS', isTelegramMiniApp: true, isCurrent: true },
+    ]);
   });
 
   it('accepts each signature once: a replay of the same initData is refused', async () => {

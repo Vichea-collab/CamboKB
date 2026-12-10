@@ -11,9 +11,8 @@ import { TelegramStep } from './TelegramStep';
 import { useTelegramVerification } from './useTelegramVerification';
 
 /**
- * The only way in: Continue with Telegram. It logs in an existing customer and signs up a new one
- * (the bot asks a new customer for their phone). The page waits while the customer taps "Log me in"
- * in the bot, then turns the confirmed request into a session.
+ * Continue with Telegram signs in returning customers and signs up new ones. The bot confirms
+ * the request before the page starts a session.
  */
 export default function Login() {
   useDocumentTitle(t.auth.loginTitle);
@@ -63,12 +62,14 @@ export default function Login() {
         reset();
         setError(
           isApiError(err, 'TELEGRAM_NOT_VERIFIED')
-            ? t.auth.expired
+            ? t.auth.signInFailed
             : isApiError(err, 'ACCOUNT_DISABLED')
               ? t.auth.disabled
               : isApiError(err, 'RATE_LIMITED')
                 ? t.auth.tooMany
-                : (err as Error).message,
+                : isApiError(err)
+                  ? err.message
+                  : t.common.error,
         );
       },
     });

@@ -20,13 +20,13 @@ export function loadUser({ prisma, config }: AppDeps): RequestHandler {
 }
 
 export const requireAuth: RequestHandler = (req, _res, next) => {
-  if (!req.user) throw new AppError(401, 'UNAUTHENTICATED', 'Please log in');
+  if (!req.user) throw new AppError(401, 'UNAUTHENTICATED', 'Sign in to continue.');
   next();
 };
 
 export function requireRole(role: Role): RequestHandler {
   return (req, _res, next) => {
-    if (!req.user) throw new AppError(401, 'UNAUTHENTICATED', 'Please log in');
+    if (!req.user) throw new AppError(401, 'UNAUTHENTICATED', 'Sign in to continue.');
     if (req.user.role !== role) throw new AppError(403, 'FORBIDDEN', 'You do not have access');
     next();
   };

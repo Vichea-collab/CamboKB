@@ -30,11 +30,12 @@ export function accountRouter({ prisma }: AppDeps): Router {
       where: { userId: req.user!.id },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: 10,
-      select: { id: true, userAgent: true, createdAt: true },
+      select: { id: true, userAgent: true, createdAt: true, isTelegramMiniApp: true },
     });
-    const items: LoginHistoryEntry[] = sessions.map(({ id, userAgent, createdAt }) => ({
+    const items: LoginHistoryEntry[] = sessions.map(({ id, userAgent, createdAt, isTelegramMiniApp }) => ({
       id,
       ...parseBrowser(userAgent),
+      isTelegramMiniApp,
       startedAt: createdAt.toISOString(),
       isCurrent: id === req.sessionId,
     }));

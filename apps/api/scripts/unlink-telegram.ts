@@ -12,8 +12,8 @@ const prisma = createPrisma(loadConfig().databaseUrl);
 unlinkTelegramByPhone(prisma, phone)
   .then((u) =>
     console.log(
-      `${u.name} (${u.phone}) is unlinked from Telegram and logged out everywhere. ` +
-        'They link again by pressing Continue with Telegram and sharing their phone number in the bot.',
+      `Telegram unlinked for ${u.name} (${u.phone}). Signed out everywhere. ` +
+        'To sign in again, they can choose “Continue with Telegram” and share this phone number.',
     ),
   )
   .catch((err) => {

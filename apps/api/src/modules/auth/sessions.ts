@@ -10,16 +10,25 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 export const randomToken = () => randomBytes(32).toString('base64url');
 
+type SessionMetadata = { ip?: string; userAgent?: string; isTelegramMiniApp?: boolean };
+
 export async function createSession(
   prisma: PrismaClient,
   userId: string,
-  meta: { ip?: string; userAgent?: string },
+  meta: SessionMetadata,
   ttlDays: number,
 ): Promise<{ token: string; expiresAt: Date; sessionId: string }> {
   const token = randomToken();
   const expiresAt = new Date(Date.now() + ttlDays * DAY_MS);
   const session = await prisma.session.create({
-    data: { userId, tokenHash: sha256(token), ip: meta.ip, userAgent: meta.userAgent?.slice(0, 300), expiresAt },
+    data: {
+      userId,
+      tokenHash: sha256(token),
+      ip: meta.ip,
+      userAgent: meta.userAgent?.slice(0, 300),
+      isTelegramMiniApp: meta.isTelegramMiniApp,
+      expiresAt,
+    },
   });
   return { token, expiresAt, sessionId: session.id };
 }
@@ -89,7 +98,7 @@ export async function startSession(
   config: Config,
   res: Response,
   user: User,
-  meta: { ip?: string; userAgent?: string },
+  meta: SessionMetadata,
 ) {
   const { token, expiresAt, sessionId } = await createSession(
     prisma,

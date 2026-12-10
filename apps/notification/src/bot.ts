@@ -176,7 +176,7 @@ async function handleLanguageButton(
 }
 
 /**
- * A tap on Log me in / Not me. Anyone may tap in their own chat; the api checks that Telegram's id of the
+ * A tap on Sign in / Not me. Anyone may tap in their own chat; the api checks that Telegram's id of the
  * person who tapped is the Telegram account the login was opened by, so a forwarded message cannot be used.
  */
 async function handleLoginButton(
@@ -211,7 +211,7 @@ async function handleLoginButton(
     logger.error({ err, requestId }, 'Telegram login button failed');
     await answer(
       err instanceof ApiError && err.status === 0
-        ? 'The shop is not reachable right now. Try again in a moment.'
+        ? 'Couldn’t reach the shop. Try again shortly.'
         : 'Something went wrong. Start again from the website.',
       true,
     );

@@ -235,7 +235,7 @@ export const orderButtonRequestSchema = z.object({
 });
 export type OrderButtonRequest = z.infer<typeof orderButtonRequestSchema>;
 
-/** Someone tapped "Log me in" or "Not me" under the login confirmation in Telegram. */
+/** Someone tapped "Sign in" or "Not me" under the sign-in confirmation in Telegram. */
 export const loginConfirmRequestSchema = z.object({
   requestId: z.uuid(),
   /** Telegram's own id for whoever pressed the button (callback_query.from.id). */

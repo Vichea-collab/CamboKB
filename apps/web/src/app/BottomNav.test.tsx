@@ -36,7 +36,7 @@ describe('shop bottom navigation (phones)', () => {
     const nav = screen.getByRole('navigation', { name: 'Main' });
     expect(nav).toBeInTheDocument();
     const items = [...nav.querySelectorAll('a, button')].map((el) => el.getAttribute('aria-label') ?? el.textContent ?? '');
-    expect(items).toEqual(['Home', 'Contact', 'Cart, 0 items', 'Orders', 'Account']); // never a wrong "Log in" while the session loads
+    expect(items).toEqual(['Home', 'Contact', 'Cart, 0 items', 'Orders', 'Account']);
     expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
     expect(screen.getByRole('link', { name: 'Contact' })).toHaveAttribute('href', '/contact');
     expect(screen.getByRole('link', { name: 'Orders' })).toHaveAttribute('href', '/account/orders');
@@ -53,9 +53,9 @@ describe('shop bottom navigation (phones)', () => {
     expect(screen.getByRole('link', { name: 'Contact' })).toHaveAttribute('aria-current', 'page');
   });
 
-  it('sends a visitor who is not logged in to log in instead', async () => {
+  it('shows the sign-in link to guests', async () => {
     show('/', null);
-    expect(await screen.findByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login');
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
   });
 
   it('opens the cart and shows how many items are in it', async () => {

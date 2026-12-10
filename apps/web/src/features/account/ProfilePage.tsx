@@ -50,23 +50,25 @@ export default function ProfilePage() {
           </Link>
         )}
         <NameForm profile={profile.data} />
-        <PhoneSection phone={profile.data.user.phone} />
-        <Section title={t.account.signOutTitle} description={t.account.signOutHint}>
-          <div className="flex flex-wrap gap-3">
-            <button
-              className="btn-ghost"
-              onClick={() => logout.mutate(false, { onSettled: () => navigate('/') })}
-            >
-              {t.nav.logout}
-            </button>
-            <button
-              className="btn-danger"
-              onClick={() => logout.mutate(true, { onSettled: () => navigate('/') })}
-            >
-              {t.account.logoutAll}
-            </button>
-          </div>
-        </Section>
+        <div className="grid gap-5">
+          <PhoneSection phone={profile.data.user.phone} />
+          <Section title={t.account.signOutTitle}>
+            <div className="flex flex-wrap gap-3">
+              <button
+                className="btn-ghost"
+                onClick={() => logout.mutate(false, { onSettled: () => navigate('/') })}
+              >
+                {t.nav.logout}
+              </button>
+              <button
+                className="btn-danger"
+                onClick={() => logout.mutate(true, { onSettled: () => navigate('/') })}
+              >
+                {t.account.logoutAll}
+              </button>
+            </div>
+          </Section>
+        </div>
         <LoginHistory userId={profile.data.user.id} />
       </div>
     </div>

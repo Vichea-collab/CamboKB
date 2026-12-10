@@ -49,6 +49,7 @@ describe('Continue with Telegram', () => {
   it('offers one Telegram button and no password', async () => {
     serve();
     renderAt('/login');
+    expect(screen.getByRole('heading', { name: 'Sign in or sign up' })).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Continue with Telegram' })).toBeInTheDocument();
     expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to the shop' })).toHaveAttribute('href', '/');
@@ -63,6 +64,7 @@ describe('Continue with Telegram', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Continue with Telegram' }));
     expect(mockApi).toHaveBeenCalledWith('/auth/telegram/start', { method: 'POST', body: { purpose: 'LOGIN' } });
     expect(await screen.findByText('Waiting for Telegram…')).toBeInTheDocument();
+    expect(screen.getByText('Confirm in Telegram. To sign up, share your phone number.')).toBeInTheDocument();
     expect(screen.getByText('47')).toBeInTheDocument();
   });
 
@@ -87,7 +89,7 @@ describe('Continue with Telegram', () => {
     expect(mockApi).toHaveBeenCalledWith('/auth/login/complete', { method: 'POST', body: { requestId: RID } });
   });
 
-  it('says so when the request expired before it was completed', async () => {
+  it('shows a clear retry message when sign-in cannot be confirmed', async () => {
     serve({
       '/auth/telegram/current': () => ({ request: { requestId: RID, status: 'VERIFIED' } }),
       '/auth/login/complete': () => {
@@ -95,7 +97,7 @@ describe('Continue with Telegram', () => {
       },
     });
     renderAt('/login');
-    expect(await screen.findByText('That link expired. Start again.')).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't confirm sign-in. Start again.")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Continue with Telegram' })).toBeInTheDocument();
   });
 
@@ -107,7 +109,7 @@ describe('Continue with Telegram', () => {
       },
     });
     renderAt('/login');
-    expect(await screen.findByText('This account is disabled. Contact the shop.')).toBeInTheDocument();
+    expect(await screen.findByText('Account disabled. Contact the shop.')).toBeInTheDocument();
   });
 });
 

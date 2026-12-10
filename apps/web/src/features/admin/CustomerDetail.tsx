@@ -124,10 +124,10 @@ export default function CustomerDetail() {
           title="Account access"
           description={
             u.disabled
-              ? "This customer can't log in."
-              : `Disabling logs them out everywhere and stops them logging in. Their orders are kept.${
-                  linked ? ' Lost their Telegram account? Unlink Telegram, and they link a new one by sharing this phone number.' : ''
-                }`
+              ? 'Sign-in is disabled.'
+              : linked
+                ? 'Unlink Telegram if the customer needs to connect a new Telegram account.'
+                : undefined
           }
         >
           <FormError>{toggle.error ? (toggle.error as Error).message : undefined}</FormError>
@@ -142,7 +142,7 @@ export default function CustomerDetail() {
               <button
                 className="btn-danger"
                 onClick={() =>
-                  confirm(`Disable ${u.name}? They will be logged out and can't log in.`) &&
+                  confirm(`Disable ${u.name}’s account? This signs them out everywhere and keeps their orders.`) &&
                   toggle.mutate(true)
                 }
               >
@@ -155,7 +155,7 @@ export default function CustomerDetail() {
                 disabled={unlink.isPending}
                 onClick={() =>
                   confirm(
-                    `Unlink Telegram from ${u.name}? They are logged out everywhere. To log in again they press Continue with Telegram and share this phone number from their new Telegram account.`,
+                    `Unlink Telegram from ${u.name}? This signs them out everywhere. To sign in again, they must share this phone number from their new Telegram account.`,
                   ) && unlink.mutate()
                 }
               >
