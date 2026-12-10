@@ -10,6 +10,7 @@ const en = {
   invoice: { title: 'Invoice', download: 'Download PDF', backToOrder: 'Order' },
   brand: { name: 'Cambo Keyboard Supply', tagline: 'Keyboards · mice · desk setup' },
   lang: { switchLabel: 'Switch language to Khmer', button: 'ខ្មែរ' },
+  theme: { toLight: 'Switch to light mode', toDark: 'Switch to dark mode' },
   nav: {
     cart: 'Cart',
     main: 'Main',
@@ -392,6 +393,7 @@ const km: Strings = {
   invoice: { title: 'វិក្កយប័ត្រ', download: 'ទាញយក PDF', backToOrder: 'ការបញ្ជាទិញ' },
   brand: { name: 'Cambo Keyboard Supply', tagline: 'ក្ដារចុច · កណ្ដុរ · ឧបករណ៍តុកុំព្យូទ័រ' },
   lang: { switchLabel: 'ប្តូរភាសាទៅជាអង់គ្លេស', button: 'EN' },
+  theme: { toLight: 'ប្ដូរទៅពណ៌ភ្លឺ', toDark: 'ប្ដូរទៅពណ៌ងងឹត' },
   nav: {
     cart: 'កន្ត្រក',
     main: 'ម៉ឺនុយមេ',

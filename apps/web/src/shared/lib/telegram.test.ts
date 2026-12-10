@@ -173,7 +173,7 @@ describe('Telegram Mini App colours follow the phone', () => {
     expect(document.documentElement.style.getPropertyValue('--color-bg')).toBe('#000000');
   });
 
-  it('keeps the shop colour on a light phone, because the shop is dark only and its text is light', () => {
+  it('keeps the shop colour on a light phone while the shop is on its dark theme', () => {
     const app = themed('light', '#ffffff');
     configureTelegramApp(app, '#12151a');
     expect(app.setHeaderColor).toHaveBeenCalledWith('#12151a');

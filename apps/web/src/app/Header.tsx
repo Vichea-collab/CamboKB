@@ -7,6 +7,7 @@ import { useWishlist } from '../features/wishlist/wishlist-store';
 import { t } from '../shared/lib/strings';
 import { useUi } from '../shared/lib/ui-store';
 import { LanguageToggle } from './LanguageToggle';
+import { ThemeToggle } from './ThemeToggle';
 import { brandParts } from '../shared/ui/Wordmark';
 
 export function BrandMark({ tagline = true }: { tagline?: boolean }) {
@@ -22,8 +23,8 @@ export function BrandMark({ tagline = true }: { tagline?: boolean }) {
         alt=""
         className="size-10 rounded-xl border border-line shadow-pop sm:size-11"
       />
-      <span className="flex flex-col max-[339px]:sr-only">
-        <span className="font-display text-[1.05rem] font-extrabold leading-[1.08] tracking-[-0.02em] sm:text-[1.5rem] sm:leading-none sm:tracking-[-0.03em]">
+      <span className="store-brand-name flex flex-col max-[339px]:sr-only">
+        <span className="font-display text-[1.05rem] max-[399px]:text-[0.92rem] font-extrabold leading-[1.08] tracking-[-0.02em] sm:text-[1.5rem] sm:leading-none sm:tracking-[-0.03em]">
           <span className="block sm:inline">{first} </span>
           <span className="block text-yellow sm:inline">{last}</span>
         </span>
@@ -79,13 +80,14 @@ export function Header() {
     >
       <div className="mx-auto flex h-14 w-full max-w-[1240px] items-center justify-between gap-3 px-3 min-[360px]:px-4 sm:h-16 sm:px-6 lg:px-8">
         <BrandMark />
-        <nav className="flex items-center gap-1 min-[360px]:gap-2">
+        <nav className="flex shrink-0 items-center gap-1 min-[400px]:gap-2">
           {me.data?.role === 'ADMIN' && (
             <Link to="/admin" className="chip hidden sm:inline-flex">
               {t.nav.admin}
             </Link>
           )}
           <LanguageToggle />
+          <ThemeToggle />
           <Link
             to="/wishlist"
             className="btn-icon relative"
@@ -122,7 +124,7 @@ export function Header() {
           </Link>
           <button
             onClick={openCart}
-            className="relative grid size-10 place-items-center rounded-full border border-yellow/40 bg-yellow/10 text-yellow transition-colors hover:bg-yellow/20 max-md:hidden"
+            className="store-header-cart relative grid size-10 place-items-center rounded-full border border-yellow/40 bg-yellow/10 text-yellow transition-colors hover:bg-yellow/20 max-md:hidden"
             aria-label={t.nav.cartLabel(count)}
           >
             <ShoppingBag className="size-[18px]" strokeWidth={2.2} aria-hidden />

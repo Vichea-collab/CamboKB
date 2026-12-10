@@ -52,7 +52,7 @@ export function RevenueChart({ buckets, groupBy }: { buckets: Bucket[]; groupBy:
       <svg width={width} height={H} role="img" aria-label={`Revenue by ${groupBy}`} className="block" onMouseLeave={() => setHover(null)}>
         {[0, 1, 2, 3, 4].map((i) => (
           <g key={i}>
-            <line x1={PAD.left} x2={width - PAD.right} y1={y(i * step)} y2={y(i * step)} stroke="rgb(255 255 255 / 0.07)" />
+            <line x1={PAD.left} x2={width - PAD.right} y1={y(i * step)} y2={y(i * step)} stroke="var(--color-line)" />
             <text x={PAD.left - 8} y={y(i * step)} dy="0.35em" textAnchor="end" className="fill-muted text-[11px] tabular-nums">
               {formatUsd(i * step)}
             </text>
@@ -92,7 +92,7 @@ export function RevenueChart({ buckets, groupBy }: { buckets: Bucket[]; groupBy:
             </g>
           );
         })}
-        <line x1={PAD.left} x2={width - PAD.right} y1={y(0)} y2={y(0)} stroke="rgb(255 255 255 / 0.2)" />
+        <line x1={PAD.left} x2={width - PAD.right} y1={y(0)} y2={y(0)} stroke="var(--color-line-strong)" />
       </svg>
       {active && hover !== null && (
         <div
