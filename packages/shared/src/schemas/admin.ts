@@ -7,20 +7,29 @@ const cents = z.number().int().min(0).max(100_000_00);
 
 export const specRowSchema = z.object({ label: z.string().trim().min(1).max(60), value: z.string().trim().max(200) });
 
-export const productInputSchema = z.object({
+const productShape = z.object({
   name: z.string().trim().min(1).max(120),
   slug: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(140).optional(),
   categoryId: uuidSchema,
-  specsLine: z.string().trim().max(200).default(''),
-  description: z.string().trim().max(5000).default(''),
+  specsLine: z.string().trim().max(200),
+  description: z.string().trim().max(5000),
   priceCents: cents,
   compareAtCents: cents.nullish(),
   stock: z.number().int().min(0).max(100000),
-  isSoldOut: z.boolean().default(false),
-  isActive: z.boolean().default(true),
-  specs: z.array(specRowSchema).max(40).default([]),
+  isSoldOut: z.boolean(),
+  isActive: z.boolean(),
+  specs: z.array(specRowSchema).max(40),
 });
-export const productPatchSchema = productInputSchema.partial();
+/** A new product: what is left out gets a default. */
+export const productInputSchema = productShape.extend({
+  specsLine: productShape.shape.specsLine.default(''),
+  description: productShape.shape.description.default(''),
+  isSoldOut: productShape.shape.isSoldOut.default(false),
+  isActive: productShape.shape.isActive.default(true),
+  specs: productShape.shape.specs.default([]),
+});
+/** An update. No defaults: a field that is left out must stay as it is. */
+export const productPatchSchema = productShape.partial();
 
 export const categoryInputSchema = z.object({
   name: z.string().trim().min(1).max(60),

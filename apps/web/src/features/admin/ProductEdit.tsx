@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Archive, ExternalLink, RotateCcw, Trash2 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router';
 import { Section } from '../../shared/ui/Page';
@@ -59,9 +59,13 @@ export default function ProductEdit() {
     setForm((f) => ({ ...f, [k]: v }));
   };
 
+  /** What the form was filled from, so saving can tell what the admin changed. */
+  const loaded = useRef<{ id: string; stock: string }>(undefined);
   useEffect(() => {
     const p = product.data;
-    if (!p) return;
+    // A photo upload brings fresh product data: it must not overwrite what is typed and not yet saved.
+    if (!p || (dirty && loaded.current?.id === p.id)) return;
+    loaded.current = { id: p.id, stock: String(p.stock) };
     setForm({
       name: p.name,
       categoryId: p.categoryId,
@@ -74,7 +78,7 @@ export default function ProductEdit() {
       isActive: p.isActive,
       specs: p.specs,
     });
-  }, [product.data]);
+  }, [product.data, dirty]);
   useEffect(() => {
     if (isNew && !form.categoryId && categories.data?.[0]) set('categoryId', categories.data[0].id);
   }, [isNew, form.categoryId, categories.data]);
@@ -100,9 +104,13 @@ export default function ProductEdit() {
           .filter((s) => s.label.trim())
           .map((s) => ({ label: s.label.trim(), value: s.value.trim() })),
       };
-      return isNew
-        ? api<AdminProduct>('/admin/products', { method: 'POST', body })
-        : api<AdminProduct>(`/admin/products/${id}`, { method: 'PATCH', body });
+      if (isNew) return api<AdminProduct>('/admin/products', { method: 'POST', body });
+      // Stock also goes down with every sale: send it only when the admin changed it.
+      const { stock, ...rest } = body;
+      return api<AdminProduct>(`/admin/products/${id}`, {
+        method: 'PATCH',
+        body: form.stock === loaded.current?.stock ? rest : { ...rest, stock },
+      });
     },
     onSuccess: (p) => {
       refresh(p);
