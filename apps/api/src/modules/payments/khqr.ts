@@ -26,6 +26,18 @@ const GRACE_MS = 2 * 60_000;
 /** Minimum time left in the window for a new QR to be worth issuing. */
 const MIN_QR_LIFETIME_MS = 30_000;
 
+/**
+ * Payments Bakong is still asked about: the open ones, and those closed by cancelling the order while a
+ * saved QR could still be paid (`expiresAt` is cleared once that time is over).
+ */
+const stillWatched: Prisma.PaymentWhereInput = {
+  method: 'KHQR',
+  OR: [
+    { status: 'PENDING' },
+    { status: 'UNPAID', expiresAt: { not: null }, order: { status: 'CANCELLED' } },
+  ],
+};
+
 type Db = PrismaClient | Prisma.TransactionClient;
 type CheckOutcome = 'paid' | 'unpaid' | 'mismatch' | 'throttled' | 'skipped' | 'error';
 
@@ -139,16 +151,17 @@ export async function checkKhqrPayment(
   const claim = await prisma.payment.updateMany({
     where: {
       id: paymentId,
-      method: 'KHQR',
-      status: 'PENDING',
-      ...(opts.force
-        ? {}
-        : {
-            OR: [
-              { lastCheckedAt: null },
-              { lastCheckedAt: { lt: new Date(now.getTime() - CHECK_EVERY_MS) } },
-            ],
-          }),
+      AND: [
+        stillWatched,
+        opts.force
+          ? {}
+          : {
+              OR: [
+                { lastCheckedAt: null },
+                { lastCheckedAt: { lt: new Date(now.getTime() - CHECK_EVERY_MS) } },
+              ],
+            },
+      ],
     },
     data: { lastCheckedAt: now },
   });
@@ -175,6 +188,20 @@ export async function checkKhqrPayment(
     if (result.found) return markPaid(deps, paymentId, code.md5, result);
   }
   return 'unpaid';
+}
+
+/** The money for a waiting order is in: confirm it and tell the customer. Call inside a transaction. */
+export async function confirmPaidOrder(
+  tx: Prisma.TransactionClient,
+  orderId: string,
+  note: string,
+  actorUserId: string | null,
+) {
+  await tx.order.update({ where: { id: orderId }, data: { status: 'CONFIRMED' } });
+  await tx.orderStatusEvent.create({
+    data: { orderId, fromStatus: 'PENDING', toStatus: 'CONFIRMED', note, actorUserId },
+  });
+  await announcePaymentConfirmed(tx, orderId);
 }
 
 async function markPaid(
@@ -215,7 +242,8 @@ async function markPaid(
 
   const outcome = await prisma.$transaction(async (db) => {
     const claimed = await db.payment.updateMany({
-      where: { id: paymentId, status: 'PENDING' },
+      // UNPAID: the order was cancelled, and the money came in anyway.
+      where: { id: paymentId, status: { in: ['PENDING', 'UNPAID'] } },
       data: {
         status: 'PAID',
         paidAt: tx.paidAt,
@@ -235,17 +263,7 @@ async function markPaid(
     await db.$queryRaw`SELECT id FROM "Order" WHERE id = ${payment.orderId}::uuid FOR UPDATE`;
     const order = await db.order.findUniqueOrThrow({ where: { id: payment.orderId } });
     if (order.status === 'PENDING') {
-      await db.order.update({ where: { id: order.id }, data: { status: 'CONFIRMED' } });
-      await db.orderStatusEvent.create({
-        data: {
-          orderId: order.id,
-          fromStatus: 'PENDING',
-          toStatus: 'CONFIRMED',
-          note: 'Paid with KHQR',
-          actorUserId: null,
-        },
-      });
-      await announcePaymentConfirmed(db, order.id);
+      await confirmPaidOrder(db, order.id, 'Paid with KHQR', null);
       return 'confirmed' as const;
     }
     // The money arrived but the order is already past (or out of) the pending step: the report still needs the new payment status.
@@ -285,7 +303,12 @@ async function expirePayment(deps: AppDeps, paymentId: string): Promise<boolean>
       where: { id: p.orderId },
       include: { items: true },
     });
-    if (order.status !== 'PENDING') return null;
+    // Not waiting any more (left open by an earlier version): close the payment without calling it expired.
+    if (order.status !== 'PENDING') {
+      await db.payment.update({ where: { id: paymentId }, data: { status: 'UNPAID', expiresAt: null } });
+      await announceSnapshot(db, order.id);
+      return null;
+    }
     await cancelOrder(db, order, null, `Not paid within ${config.bakong.holdMinutes} minutes`);
     await announcePaymentExpired(db, order.id, config.bakong.holdMinutes);
     return order.id;
@@ -311,8 +334,8 @@ export async function sweepKhqrPayments(
 ): Promise<{ paid: number; expired: number; reminded: number }> {
   const now = Date.now();
   const open = await deps.prisma.payment.findMany({
-    where: { method: 'KHQR', status: 'PENDING' },
-    select: { id: true, expiresAt: true, lastCheckedAt: true },
+    where: stillWatched,
+    select: { id: true, status: true, expiresAt: true, lastCheckedAt: true },
   });
   let paid = 0;
   let expired = 0;
@@ -322,7 +345,15 @@ export async function sweepKhqrPayments(
       continue;
     const outcome = await checkKhqrPayment(deps, p.id, { force: true });
     if (outcome === 'paid') paid++;
-    else if (windowClosed && outcome === 'unpaid' && (await expirePayment(deps, p.id))) expired++;
+    else if (windowClosed && p.status === 'PENDING') {
+      if (outcome === 'unpaid' && (await expirePayment(deps, p.id))) expired++;
+    } else if (windowClosed && (outcome === 'unpaid' || outcome === 'mismatch')) {
+      // A cancelled order whose QR has run out: nothing more can arrive. (A wrong amount was already reported.)
+      await deps.prisma.payment.updateMany({
+        where: { id: p.id, status: 'UNPAID' },
+        data: { expiresAt: null },
+      });
+    }
   }
   return { paid, expired, reminded: await remindClosingPayments(deps) };
 }

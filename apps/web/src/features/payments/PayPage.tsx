@@ -51,7 +51,8 @@ export default function PayPage() {
     );
   if (!p) return <LoadingState shape="pay" />;
 
-  if (p.status === 'EXPIRED' || p.status === 'FAILED') {
+  // UNPAID is a KHQR payment closed because the order was cancelled.
+  if (p.status === 'EXPIRED' || p.status === 'FAILED' || p.status === 'UNPAID') {
     return (
       <div className="mx-auto max-w-md py-6 sm:py-10">
         <EmptyState
@@ -63,7 +64,7 @@ export default function PayPage() {
             </Link>
           }
         >
-          {t.pay.expired}
+          {p.status === 'UNPAID' ? t.pay.cancelled : t.pay.expired}
         </EmptyState>
       </div>
     );

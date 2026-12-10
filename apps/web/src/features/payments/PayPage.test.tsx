@@ -72,4 +72,12 @@ describe('KHQR payment page', () => {
     expect(screen.queryByRole('img', { name: /KHQR code/ })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to the shop' })).toHaveAttribute('href', '/');
   });
+
+  it('tells the customer not to pay for a cancelled order', async () => {
+    vi.mocked(api).mockResolvedValue(view({ status: 'UNPAID', khqr: null, canRenew: false }));
+    renderPay();
+    expect(await screen.findByText(/order was cancelled/i)).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: /KHQR code/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Waiting for your payment/)).not.toBeInTheDocument();
+  });
 });

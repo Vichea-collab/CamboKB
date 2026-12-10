@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { BOT_COMMANDS } from '@cambo/shared';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { ApiError } from '../src/api-client';
 import { setupBot } from '../src/setup';
 import { Outbox } from '../src/outbox';
 import { ADMIN_CHAT, makeApp, order, resetDb, testConfig, WEBHOOK_SECRET } from './helpers';
@@ -243,6 +244,15 @@ describe('order buttons in Telegram', () => {
     });
   });
 
+  it("says why when the api refuses because of the payment", async () => {
+    const why = "This order's payment was refunded, so it can only be cancelled.";
+    ctx.api.changeOrderStatus = async () => {
+      throw new ApiError(409, 'PAYMENT_REQUIRED', why);
+    };
+    await press(ctx, `o:${o.id}:c`);
+    expect(ctx.telegram.answers.at(-1)).toMatchObject({ alert: true, text: why });
+  });
+
   it('ignores malformed button data but still answers the tap', async () => {
     expect((await press(ctx, 'o:not-a-uuid:c')).status).toBe(200);
     expect((await press(ctx, 'noop')).status).toBe(200);
@@ -285,6 +295,16 @@ describe('order buttons in Telegram', () => {
       await tap(`login:${REQ}:n`, 4242);
       expect(ctx.api.loginCalls[0]).toMatchObject({ telegramUserId: 4242, decision: 'n' });
       expect(ctx.api.statusCalls).toEqual([]);
+    });
+
+    it("labels the return button in the customer's language", async () => {
+      const url = 'https://shop.example.com/login';
+      ctx.api.loginReply = { outcome: 'confirmed', text: 'Confirmed', returnUrl: url, returnLabel: '🛒 ត្រឡប់ទៅហាង' };
+      await tap(`login:${REQ}:y`);
+      await Outbox.idle();
+      expect(ctx.telegram.to(CUSTOMER)[0]!.opts?.replyMarkup).toEqual({
+        inline_keyboard: [[{ text: '🛒 ត្រឡប់ទៅហាង', web_app: { url } }]],
+      });
     });
 
     it('sends the Mini App return button after confirmation', async () => {

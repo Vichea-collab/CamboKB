@@ -1,4 +1,10 @@
-import { PAYMENT_STATUSES, type OrderStatus } from '@cambo/shared';
+import {
+  needsPaymentFirst,
+  PAYMENT_STATUSES,
+  paymentStatusChoices,
+  type OrderStatus,
+  type PaymentStatus,
+} from '@cambo/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileText, Printer, QrCode } from 'lucide-react';
 import { useState } from 'react';
@@ -51,6 +57,9 @@ export default function OrderDetail() {
   if (!order.data) return <Loading shape="order" />;
   const o = order.data;
   const closed = o.status === 'DELIVERED' || o.status === 'CANCELLED';
+  const paid = o.payment && { method: o.payment.method, status: o.payment.status as PaymentStatus };
+  // The current status, plus the ones it may be changed to.
+  const choices = paid ? [paid.status, ...paymentStatusChoices(paid, o.status)] : [];
   return (
     <div>
       <PageHeader
@@ -95,6 +104,8 @@ export default function OrderDetail() {
                   </div>
                   <StatusActions
                     status={o.status}
+                    awaitingPayment={needsPaymentFirst(paid, o.status)}
+                    refunded={paid?.status === 'REFUNDED'}
                     busy={status.isPending}
                     onChange={(to) => status.mutate(to)}
                   />
@@ -123,6 +134,9 @@ export default function OrderDetail() {
                   </button>
                 </div>
               )}
+              <FormError>
+                {payment.error ? (payment.error as Error).message : undefined}
+              </FormError>
               <label htmlFor="pay" className="label">
                 Payment status
               </label>
@@ -132,7 +146,10 @@ export default function OrderDetail() {
                 value={o.payment?.status ?? ''}
                 onChange={(v) => payment.mutate(v)}
                 disabled={payment.isPending}
-                options={PAYMENT_STATUSES.map((s) => ({ value: s, label: t.paymentStatus[s] }))}
+                options={PAYMENT_STATUSES.filter((s) => choices.includes(s)).map((s) => ({
+                  value: s,
+                  label: t.paymentStatus[s],
+                }))}
               />
             </Section>
             <Section title="Customer">

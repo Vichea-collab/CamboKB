@@ -35,8 +35,8 @@ const pdfText = async (buf: Buffer) =>
 /** Mouse 2 x $21 (+$2 delivery) paid, mousepad 1 x $15 (+$2, -$1 discount) unpaid, a cancelled one, and one outside the range. */
 async function seed() {
   const { mouse, pad } = await seedCatalog();
-  const a = await seedOrder({ at: '2026-11-10T03:00:00Z', paymentStatus: 'PAID', contactName: 'Dara', items: [{ productId: mouse.id, name: mouse.name, priceCents: 2100, quantity: 2 }] });
-  const b = await seedOrder({ at: '2026-11-12T03:00:00Z', discountCents: 100, contactName: '<b>Sok</b><script>alert(1)</script>', method: 'KHQR', region: 'PROVINCE', items: [{ productId: pad.id, name: pad.name, priceCents: 1500, quantity: 1 }] });
+  const a = await seedOrder({ at: '2026-11-10T03:00:00Z', method: 'KHQR', paymentStatus: 'PAID', contactName: 'Dara', items: [{ productId: mouse.id, name: mouse.name, priceCents: 2100, quantity: 2 }] });
+  const b = await seedOrder({ at: '2026-11-12T03:00:00Z', discountCents: 100, contactName: '<b>Sok</b><script>alert(1)</script>', region: 'PROVINCE', items: [{ productId: pad.id, name: pad.name, priceCents: 1500, quantity: 1 }] });
   const c = await seedOrder({ at: '2026-11-12T05:00:00Z', status: 'CANCELLED', items: [{ productId: mouse.id, name: mouse.name, priceCents: 2100, quantity: 1 }] });
   await seedOrder({ at: '2026-10-01T03:00:00Z', items: [{ productId: mouse.id, name: mouse.name, priceCents: 2100, quantity: 1 }] });
   return { a, b, c };
@@ -64,7 +64,7 @@ describe('sales report', () => {
     const { a, b } = await seed();
     const html = await renderer.renderSalesHtml(await getSalesReportData(pool, range, 'day'), store);
     expect(html).toMatch(/^<!doctype html>/i);
-    for (const s of ['Sales Report', '1 Nov 2026 – 30 Nov 2026', 'SR-20261101-20261130', '$60.00', a.number, b.number, 'Attack Shark X11 White', 'Mousepad XL', 'Cash on Delivery', 'KHQR', 'Province', 'COD · Paid', 'KHQR · Unpaid', '1 cancelled order ($23.00) left out of every total.', '-$1.00', 'Total · 2 orders'])
+    for (const s of ['Sales Report', '1 Nov 2026 – 30 Nov 2026', 'SR-20261101-20261130', '$60.00', a.number, b.number, 'Attack Shark X11 White', 'Mousepad XL', 'Cash on Delivery', 'KHQR', 'Province', 'KHQR · Paid', 'COD · Unpaid', '1 cancelled order ($23.00) left out of every total.', '-$1.00', 'Total · 2 orders'])
       expect(html).toContain(s);
     expect(html).not.toContain('<script>alert(1)');
     expect(html).toContain('&lt;b&gt;Sok');

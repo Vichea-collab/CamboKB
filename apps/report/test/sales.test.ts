@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { breakdown, salesSummary, topProducts } from '../src/sales';
+import { getSalesReportData } from '../src/sales-report';
 import { pool, resetDb, seedCatalog, seedOrder } from './seed';
 
 afterAll(() => pool.end());
@@ -60,5 +61,39 @@ describe('sales reports', () => {
       { region: 'PHNOM_PENH', orders: 3, revenueCents: 7500 },
       { region: 'PROVINCE', orders: 1, revenueCents: 2100 },
     ]);
+  });
+});
+
+describe('KHQR orders and sales', () => {
+  beforeEach(async () => {
+    await resetDb();
+    const { mouse } = await seedCatalog();
+    const items = [{ productId: mouse.id, name: mouse.name, priceCents: 2100, quantity: 1 }];
+    const at = '2026-11-10T02:00:00Z';
+    await seedOrder({ at, items }); // $23 cash, still to collect: a sale
+    await seedOrder({ at, items, method: 'KHQR', paymentStatus: 'PENDING' }); // waiting for the money: not yet
+    await seedOrder({ at, items, method: 'KHQR', paymentStatus: 'PAID', status: 'CONFIRMED' }); // $23
+  });
+  const range = { from: '2026-11-10', to: '2026-11-10' };
+
+  it('are counted only once the money is in', async () => {
+    expect((await salesSummary(pool, { ...range, groupBy: 'day' })).totals).toMatchObject({
+      orders: 2,
+      units: 2,
+      revenueCents: 4600,
+    });
+    expect(await topProducts(pool, range)).toMatchObject([{ units: 2, revenueCents: 4200 }]);
+    const split = await breakdown(pool, range);
+    expect(split.byPaymentMethod).toEqual([
+      { method: 'COD', orders: 1, revenueCents: 2300 },
+      { method: 'KHQR', orders: 1, revenueCents: 2300 },
+    ]);
+    expect(split.byRegion).toEqual([{ region: 'PHNOM_PENH', orders: 2, revenueCents: 4600 }]);
+  });
+
+  it('are left out of the printed report while unpaid', async () => {
+    const data = await getSalesReportData(pool, range, 'day');
+    expect(data.orders).toHaveLength(2);
+    expect(data).toMatchObject({ paidCents: 2300, unpaidCents: 2300, cancelled: { orders: 0 } });
   });
 });

@@ -114,8 +114,8 @@ describe('admin operations', () => {
 
     it('leaves a KHQR order alone: only the bank confirmation pays it', async () => {
       const o = await placeOrder({ paymentMethod: 'KHQR' });
-      await setStatus(o.id, 'DELIVERED');
-      expect((await paymentOf(o.id)).status).not.toBe('PAID');
+      expect((await setStatus(o.id, 'DELIVERED')).status).toBe(409);
+      expect((await paymentOf(o.id)).status).toBe('PENDING');
     });
   });
 

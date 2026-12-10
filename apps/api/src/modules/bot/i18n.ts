@@ -15,6 +15,7 @@ const en = {
   cannotVerify: "Couldn't verify your account. Check your number and try again on the website.",
   phoneInUse: 'Another account uses this phone number.',
   verified: '✅ Number verified. Return to the website.',
+  numberConfirmed: '✅ Number verified.',
   verifiedOpenLink: '✅ Number verified. Tap below to sign in.',
   loginDone: '✅ Sign-in confirmed. Return to the website.',
   loginBackToShop:
@@ -106,6 +107,7 @@ const km: typeof en = {
     'មិនអាចផ្ទៀងផ្ទាត់គណនីបានទេ។ ពិនិត្យលេខរបស់អ្នក ហើយព្យាយាមម្ដងទៀតនៅលើគេហទំព័រ។',
   phoneInUse: 'គណនីផ្សេងកំពុងប្រើលេខនេះ។',
   verified: '✅ បានផ្ទៀងផ្ទាត់លេខ។ សូមត្រឡប់ទៅគេហទំព័រ។',
+  numberConfirmed: '✅ បានផ្ទៀងផ្ទាត់លេខ។',
   verifiedOpenLink: '✅ បានផ្ទៀងផ្ទាត់លេខ។ ចុចខាងក្រោមដើម្បីចូលគណនី។',
   loginDone: '✅ បានបញ្ជាក់ការចូលគណនី។ សូមត្រឡប់ទៅគេហទំព័រ។',
   loginBackToShop:

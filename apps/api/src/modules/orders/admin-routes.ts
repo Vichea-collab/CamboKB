@@ -4,6 +4,7 @@ import {
   ORDER_STATUSES,
   PAYMENT_METHODS,
   orderStatusUpdateSchema,
+  paymentStatusChoices,
   paymentStatusUpdateSchema,
   phnomPenhDayRange,
   uuidSchema,
@@ -20,7 +21,7 @@ import { announcePaymentRefunded, announceSnapshot, announceTrackingSet } from '
 import { changeOrderStatus, publishOrderUpdate } from './status';
 import { AppError, notFound } from '../../http/errors';
 import { validate } from '../../http/middleware/validate';
-import { checkKhqrPayment } from '../payments/khqr';
+import { checkKhqrPayment, confirmPaidOrder } from '../payments/khqr';
 
 const idParams = z.object({ id: uuidSchema });
 const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -179,19 +180,35 @@ export function adminOrdersRouter(deps: AppDeps): Router {
     async (req, res) => {
       const { id } = req.valid.params as { id: string };
       const { status } = req.valid.body as { status: PaymentStatus };
-      const payment = await prisma.payment.findUnique({ where: { orderId: id } });
-      if (!payment) throw notFound('Payment');
-      await prisma.$transaction(async (tx) => {
+      const confirmed = await prisma.$transaction(async (tx) => {
+        // Locked, so the bank confirmation or a status change cannot slip in between the check and the change.
+        await tx.$queryRaw`SELECT id FROM "Payment" WHERE "orderId" = ${id}::uuid FOR UPDATE`;
+        await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${id}::uuid FOR UPDATE`;
+        const payment = await tx.payment.findUnique({ where: { orderId: id }, include: { order: true } });
+        if (!payment) throw notFound('Payment');
+        if (payment.status === status) return false;
+        if (!paymentStatusChoices(payment, payment.order.status).includes(status)) {
+          throw new AppError(
+            409,
+            'PAYMENT_CHANGE_NOT_ALLOWED',
+            `Can't change this payment from ${payment.status} to ${status}`,
+          );
+        }
         await tx.payment.update({
           where: { orderId: id },
           data: { status, paidAt: status === 'PAID' ? (payment.paidAt ?? new Date()) : null },
         });
-        // Only the moment it becomes refunded: marking it again, or back and forth, does not message the customer twice.
-        if (status === 'REFUNDED' && payment.status !== 'REFUNDED') await announcePaymentRefunded(tx, id);
+        if (status === 'PAID' && payment.method === 'KHQR' && payment.order.status === 'PENDING') {
+          await confirmPaidOrder(tx, id, 'KHQR payment marked paid by the shop', req.user!.id);
+          return true;
+        }
+        if (status === 'REFUNDED') await announcePaymentRefunded(tx, id);
         else await announceSnapshot(tx, id);
+        return false;
       });
       kickEvents(deps);
       void publishOrderUpdate(deps, id, 'payment');
+      if (confirmed) void publishOrderUpdate(deps, id);
       res.json(await detail(id));
     },
   );

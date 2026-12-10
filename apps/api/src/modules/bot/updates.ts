@@ -469,33 +469,33 @@ async function handleLoginStart(
       parseMode: 'HTML',
     });
   }
-  say(
-    msg.chat.id,
-    [
-      s.loginTitle(escapeHtml(linked.name)),
-      '',
-      loginContext(bound, lang),
-      '',
-      s.loginOnlyIfYou,
-    ].join('\n'),
-    {
-      parseMode: 'HTML',
-      replyMarkup: {
-        inline_keyboard: [
-          [
-            { text: s.logInButton, callback_data: `login:${request.id}:y` },
-            { text: s.notMeButton, callback_data: `login:${request.id}:n` },
-          ],
+  askToConfirm(say, msg.chat.id, bound, linked.name, lang);
+}
+
+/**
+ * The question every sign-in ends with. Only the "Sign in" tap verifies the request (see login-confirm.ts), so a
+ * link someone else sent cannot sign them in just because the person who opened it went along with the bot.
+ */
+function askToConfirm(say: Say, chatId: number, request: TelegramAuthRequest, name: string, lang: Lang) {
+  const s = botStrings(lang);
+  say(chatId, [s.loginTitle(escapeHtml(name)), '', loginContext(request, lang), '', s.loginOnlyIfYou].join('\n'), {
+    parseMode: 'HTML',
+    replyMarkup: {
+      inline_keyboard: [
+        [
+          { text: s.logInButton, callback_data: `login:${request.id}:y` },
+          { text: s.notMeButton, callback_data: `login:${request.id}:n` },
         ],
-      },
+      ],
     },
-  );
+  });
 }
 
 /**
  * The person shared their own phone number for a login. An account with that number and no Telegram link is
  * linked to this Telegram account; with no account at all, one is created (so the same button signs up).
  * A number that belongs to an account linked to another Telegram account is refused.
+ * Nobody is signed in yet: they are asked to confirm, like an account that was already linked.
  */
 async function handleLoginContact(
   deps: AppDeps,
@@ -527,20 +527,22 @@ async function handleLoginContact(
     telegramChatId: BigInt(chatId),
     telegramUsername: from.username ?? null,
   };
+  let account;
   try {
-    await prisma.$transaction(async (tx) => {
+    account = await prisma.$transaction(async (tx) => {
       const user = owner
         ? await tx.user.update({ where: { id: owner.id }, data: telegram })
         : await tx.user.create({
             data: { phone, name: telegramDisplayName(from) ?? s.defaultCustomer, ...telegram },
           });
       if (!owner) await announceCustomerSignedUp(tx, user);
-      // Only a request that is still waiting and still ours may be verified.
+      // Only a request that is still waiting and still ours may name an account.
       const { count } = await tx.telegramAuthRequest.updateMany({
         where: { id: request.id, status: 'PENDING', expiresAt: { gt: new Date() } },
-        data: { status: 'VERIFIED', phone, userId: user.id, verifiedAt: new Date() },
+        data: { phone, userId: user.id },
       });
       if (count !== 1) throw new LoginRequestGone();
+      return user;
     });
   } catch (err) {
     if (err instanceof LoginRequestGone) return void say(chatId, s.loginExpired, { replyMarkup: removeKeyboard });
@@ -549,13 +551,9 @@ async function handleLoginContact(
     throw err;
   }
   if (!owner) kickEvents(deps);
-  say(chatId, s.loginDone, { replyMarkup: removeKeyboard });
-  const returnUrl = loginReturnUrl(deps);
-  if (returnUrl) {
-    say(chatId, s.loginBackToShop, {
-      replyMarkup: { inline_keyboard: [[{ text: s.backToShopButton, web_app: { url: returnUrl } }]] },
-    });
-  }
+  // Telegram can't carry two keyboards in one message: this one takes the phone button away.
+  say(chatId, s.numberConfirmed, { replyMarkup: removeKeyboard });
+  askToConfirm(say, chatId, request, account.name, lang);
 }
 
 class LoginRequestGone extends Error {}

@@ -127,6 +127,10 @@ const CUSTOMER_TEXT: Record<
     placed: string;
     paid: string;
     refunded: string;
+    /** Refunded, but the order was not cancelled. */
+    refundedOpen: string;
+    /** An unpaid KHQR order was cancelled: the customer may have saved its QR. */
+    cancelledUnpaid: string;
     expired: string;
     reminder: string;
     tracking: string;
@@ -145,6 +149,10 @@ const CUSTOMER_TEXT: Record<
     paid: '💳 Payment received for order {n} ({total}). Your order is confirmed.',
     refunded:
       '💸 We sent back {total} for your cancelled order {n}. It should reach your bank account shortly. Message us if it does not arrive.',
+    refundedOpen:
+      '💸 We sent back {total} for your order {n}. It should reach your bank account shortly. Message us if it does not arrive.',
+    cancelledUnpaid:
+      "❌ Your order {n} was cancelled. Please don't pay its QR. If you already paid, we will refund you.",
     expired:
       "⏰ Order {n} expired because it wasn't paid within {hold} minutes. You can order again any time.",
     reminder:
@@ -165,6 +173,10 @@ const CUSTOMER_TEXT: Record<
     paid: '💳 បានទទួលការបង់ប្រាក់សម្រាប់ការបញ្ជាទិញ {n} ({total})។ ការបញ្ជាទិញរបស់អ្នកត្រូវបានបញ្ជាក់។',
     refunded:
       '💸 យើងបានផ្ញើប្រាក់ {total} ត្រឡប់វិញសម្រាប់ការបញ្ជាទិញដែលបានបោះបង់ {n}។ ប្រាក់នឹងចូលគណនីធនាគាររបស់អ្នកក្នុងពេលឆាប់ៗ។',
+    refundedOpen:
+      '💸 យើងបានផ្ញើប្រាក់ {total} ត្រឡប់វិញសម្រាប់ការបញ្ជាទិញ {n}។ ប្រាក់នឹងចូលគណនីធនាគាររបស់អ្នកក្នុងពេលឆាប់ៗ។',
+    cancelledUnpaid:
+      '❌ ការបញ្ជាទិញ {n} របស់អ្នកត្រូវបានបោះបង់។ សូមកុំបង់ប្រាក់តាម QR របស់វា។ ប្រសិនបើអ្នកបានបង់រួចហើយ យើងនឹងសងប្រាក់វិញជូនអ្នក។',
     expired:
       '⏰ ការបញ្ជាទិញ {n} បានផុតកំណត់ដោយសារមិនបានបង់ប្រាក់ក្នុងរយៈពេល {hold} នាទី។ អ្នកអាចបញ្ជាទិញម្ដងទៀតបានគ្រប់ពេល។',
     reminder:
@@ -199,7 +211,9 @@ export function customerMessage(
   if (kind === 'placed') {
     text = awaitingKhqr(o) ? c.placedKhqr : c.placed;
   } else if (kind === 'paid') text = c.paid;
-  else if (kind === 'refunded') text = c.refunded;
+  else if (kind === 'refunded') text = o.status === 'CANCELLED' ? c.refunded : c.refundedOpen;
+  else if (kind === 'status' && o.status === 'CANCELLED' && o.payment?.method === 'KHQR' && o.payment.status === 'UNPAID')
+    text = c.cancelledUnpaid;
   else if (kind === 'expired') text = c.expired;
   else if (kind === 'reminder') text = c.reminder;
   else if (kind === 'tracking') text = c.tracking;
