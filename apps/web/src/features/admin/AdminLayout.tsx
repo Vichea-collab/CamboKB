@@ -51,12 +51,13 @@ const href = (to: string) => `/admin${to ? `/${to}` : ''}`;
 
 /** Orders waiting for you: shown as a badge so you notice without opening the page. */
 function usePendingCount() {
-  const counts = useQuery({
-    queryKey: ['admin', 'orders', 'counts'],
-    queryFn: () => api<Record<string, number>>('/admin/orders/counts'),
+  // The dashboard's number, not the Pending tab's: an order still waiting for KHQR money needs nothing yet.
+  const stats = useQuery({
+    queryKey: ['admin', 'stats'],
+    queryFn: () => api<{ pendingCount: number }>('/admin/stats'),
     refetchInterval: 30_000,
   });
-  return counts.data?.PENDING ?? 0;
+  return stats.data?.pendingCount ?? 0;
 }
 
 function Badge({ n }: { n: number }) {

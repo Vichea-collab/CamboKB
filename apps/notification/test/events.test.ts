@@ -207,6 +207,22 @@ describe('events from the api become Telegram messages', () => {
     expect(ctx.telegram.to(ADMIN_CHAT)).toHaveLength(0);
   });
 
+  it('warns the customer off the saved QR when an unpaid KHQR order is cancelled', async () => {
+    const o = order({ status: 'CANCELLED', payment: { method: 'KHQR', status: 'UNPAID' } });
+    await send(event('order.status_changed', { order: o, customerChatId: String(CUSTOMER) }));
+    await flush();
+    expect(ctx.telegram.to(CUSTOMER)[0]!.text).toMatch(/cancelled.*don't pay.*refund/is);
+  });
+
+  it('does not call a refunded order cancelled when it was not', async () => {
+    const o = order({ status: 'DELIVERED', payment: { method: 'KHQR', status: 'REFUNDED' } });
+    await send(event('payment.refunded', { order: o, customerChatId: String(CUSTOMER) }));
+    await flush();
+    const text = ctx.telegram.to(CUSTOMER)[0]!.text;
+    expect(text).toMatch(/sent back/);
+    expect(text).not.toMatch(/cancelled/);
+  });
+
   it('reminds the customer to pay, with the time left and a link to pay, and tells nobody else', async () => {
     const o = order({ payment: { method: 'KHQR', status: 'PENDING' }, totalCents: 4350 });
     await send(event('payment.reminder', { order: o, customerChatId: String(CUSTOMER), minutesLeft: 3 }));

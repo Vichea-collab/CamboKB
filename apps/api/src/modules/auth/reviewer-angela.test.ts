@@ -238,6 +238,7 @@ describe('Reviewer Angela — Telegram-only login checklist', () => {
       const { agent, requestId, token } = await startLogin(ctx);
       await sendStart(ctx, 12345, token);
       await sendContact(ctx, 12345, '85512999888');
+      await tap(ctx, requestId, 'y', 12345);
       expect((await complete(agent, requestId)).status).toBe(200);
 
       const updated = await ctx.prisma.user.findUniqueOrThrow({ where: { id: user.id } });

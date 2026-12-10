@@ -46,4 +46,15 @@ describe('admin frame', () => {
     const header = screen.getByRole('banner');
     expect(header).toHaveClass('min-h-14', 'sm:min-h-16');
   });
+
+  it('badges the orders waiting for the shop, not those still waiting for KHQR money', async () => {
+    vi.mocked(api).mockImplementation(async (path: string) => {
+      if (path === '/auth/session') return { user: { id: '1', name: 'Dara', role: 'ADMIN' } };
+      if (path === '/admin/stats') return { pendingCount: 2 };
+      return { PENDING: 5 };
+    });
+    show();
+    expect((await screen.findAllByText('2')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('5')).not.toBeInTheDocument();
+  });
 });

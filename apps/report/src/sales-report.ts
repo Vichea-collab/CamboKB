@@ -1,7 +1,7 @@
 import { formatUsd, formatUsdExact, phnomPenhDate } from '@cambo/shared';
 import type pg from 'pg';
 import type { DateRange } from './range';
-import { breakdown, ordersForCsv, salesSummary, topProducts } from './sales';
+import { breakdown, ordersForCsv, salesSummary, topProducts, isSale } from './sales';
 
 /** Everything the printed sales report is made of, as plain numbers (cents). Cancelled orders are left out of every total. */
 export type SalesReportData = {
@@ -43,7 +43,7 @@ export async function getSalesReportData(
     breakdown(db, range),
     ordersForCsv(db, range),
   ]);
-  const counted = all.filter((o) => o.status !== 'CANCELLED');
+  const counted = all.filter(isSale);
   const cancelled = all.filter((o) => o.status === 'CANCELLED');
   const sum = (xs: { total: number }[]) => xs.reduce((s, o) => s + o.total, 0);
   const paid = counted.filter((o) => o.paymentStatus === 'PAID');

@@ -143,12 +143,12 @@ const en = {
     loginTitle: 'Sign in or sign up',
     loginIntro: 'No password needed.',
     continueTelegram: 'Continue with Telegram',
-    loginWaitingHelp: 'Confirm in Telegram. To sign up, share your phone number.',
+    loginWaitingHelp: 'Confirm in Telegram. To sign up, share your phone number, then tap “Sign in”.',
     loginWaitingHelpMiniApp:
-      'Confirm in Telegram or share your phone number to sign up. Then return to the shop.',
+      'Confirm in Telegram (to sign up, share your phone number first). Then return to the shop.',
     loginStuckSteps: [
       'Open the bot chat and tap Start.',
-      'Tap “Sign in” or share your phone number.',
+      'Share your phone number if asked, then tap “Sign in”.',
       'If you blocked the bot, open its profile and tap Unblock.',
     ],
     matchCodeLabel: 'Confirm only if this code matches the one in Telegram.',
@@ -267,6 +267,7 @@ const en = {
     renew: 'Get a new QR',
     waiting: 'Waiting for your payment…',
     expired: "This order wasn't paid in time and expired. You can place a new one anytime.",
+    cancelled: "This order was cancelled, so please don't pay for it. If you already paid, the shop will refund you.",
     backToShop: 'Back to the shop',
     viewOrder: 'View order',
     payNow: 'Pay now with KHQR',
@@ -525,12 +526,12 @@ const km: Strings = {
     loginIntro: 'មិនចាំបាច់ប្រើពាក្យសម្ងាត់ទេ។',
     continueTelegram: 'បន្តជាមួយ Telegram',
     loginWaitingHelp:
-      'បញ្ជាក់ក្នុង Telegram។ បើអ្នកមកថ្មី ចែករំលែកលេខទូរស័ព្ទដើម្បីបង្កើតគណនី។',
+      'បញ្ជាក់ក្នុង Telegram។ បើអ្នកមកថ្មី ចែករំលែកលេខទូរស័ព្ទ រួចចុច «ចូលគណនី»។',
     loginWaitingHelpMiniApp:
-      'បញ្ជាក់ក្នុង Telegram ឬចែករំលែកលេខទូរស័ព្ទដើម្បីបង្កើតគណនី។ រួចត្រឡប់ទៅហាង។',
+      'បញ្ជាក់ក្នុង Telegram (បើអ្នកមកថ្មី ចែករំលែកលេខទូរស័ព្ទជាមុន)។ រួចត្រឡប់ទៅហាង។',
     loginStuckSteps: [
       'បើកការជជែកជាមួយបូត ហើយចុច Start។',
-      'ចុច «ចូលគណនី» ឬចែករំលែកលេខទូរស័ព្ទ។',
+      'ចែករំលែកលេខទូរស័ព្ទបើបូតស្នើ រួចចុច «ចូលគណនី»។',
       'បើអ្នកបានបិទបូត សូមបើកប្រវត្តិរូបបូត ហើយចុច Unblock។',
     ],
     matchCodeLabel: 'បញ្ជាក់តែបើលេខកូដនេះត្រូវនឹងលេខកូដក្នុង Telegram។',
@@ -650,6 +651,7 @@ const km: Strings = {
     waiting: 'កំពុងរង់ចាំការបង់ប្រាក់របស់អ្នក…',
     expired:
       'ការបញ្ជាទិញផុតកំណត់ដោយសារមិនបានបង់ប្រាក់ទាន់ពេល។ អ្នកអាចបញ្ជាទិញម្ដងទៀតបានគ្រប់ពេល។',
+    cancelled: 'ការបញ្ជាទិញនេះត្រូវបានបោះបង់ ដូច្នេះសូមកុំបង់ប្រាក់។ ប្រសិនបើអ្នកបានបង់រួចហើយ ហាងនឹងសងប្រាក់វិញជូនអ្នក។',
     backToShop: 'ត្រឡប់ទៅហាង',
     viewOrder: 'មើលការបញ្ជាទិញ',
     payNow: 'បង់ប្រាក់ឥឡូវនេះជាមួយ KHQR',

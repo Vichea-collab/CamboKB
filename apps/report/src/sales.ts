@@ -4,6 +4,15 @@ import { periodsBetween, resolveRange, type DateRange } from './range';
 /** created_at is timestamptz: the local Phnom Penh clock time of the order. */
 const LOCAL = `(o.created_at AT TIME ZONE 'Asia/Phnom_Penh')`;
 
+/**
+ * What counts as a sale: not cancelled, and not a KHQR order whose money has not come in yet (the same rule as
+ * the dashboard). `isSale` says the same for rows already read.
+ */
+const SALE = `o.status <> 'CANCELLED' AND NOT (o.status = 'PENDING' AND o.payment_method IS NOT DISTINCT FROM 'KHQR' AND o.payment_status IS DISTINCT FROM 'PAID')`;
+
+export const isSale = (o: { status: string; payment: string; paymentStatus: string }) =>
+  o.status !== 'CANCELLED' && !(o.status === 'PENDING' && o.payment === 'KHQR' && o.paymentStatus !== 'PAID');
+
 export type Bucket = { period: string; orders: number; units: number; revenueCents: number };
 
 export async function salesSummary(db: pg.Pool, input: DateRange & { groupBy: 'day' | 'month' }) {
@@ -15,7 +24,7 @@ export async function salesSummary(db: pg.Pool, input: DateRange & { groupBy: 'd
               to_char(date_trunc($3, ${LOCAL}), $4) AS period,
               (SELECT coalesce(sum(i.quantity), 0) FROM order_items i WHERE i.order_id = o.id) AS units
        FROM orders o
-       WHERE o.created_at >= $1 AND o.created_at < $2 AND o.status <> 'CANCELLED'
+       WHERE o.created_at >= $1 AND o.created_at < $2 AND ${SALE}
      )
      SELECT period, count(*)::int AS orders, sum(units)::int AS units, sum(total_cents)::int AS "revenueCents"
      FROM o GROUP BY period`,
@@ -55,7 +64,7 @@ export async function topProducts(db: pg.Pool, input: DateRange & { limit?: numb
             sum(i.quantity)::int AS units, sum(i.line_total_cents)::int AS "revenueCents"
      FROM order_items i
      JOIN orders o ON o.id = i.order_id
-     WHERE o.created_at >= $1 AND o.created_at < $2 AND o.status <> 'CANCELLED'
+     WHERE o.created_at >= $1 AND o.created_at < $2 AND ${SALE}
      GROUP BY i.product_id
      ORDER BY "revenueCents" DESC, units DESC
      LIMIT $3`,
@@ -66,7 +75,7 @@ export async function topProducts(db: pg.Pool, input: DateRange & { limit?: numb
 
 export async function breakdown(db: pg.Pool, input: DateRange) {
   const { start, endExclusive } = resolveRange(input);
-  const where = `o.created_at >= $1 AND o.created_at < $2 AND o.status <> 'CANCELLED'`;
+  const where = `o.created_at >= $1 AND o.created_at < $2 AND ${SALE}`;
   const [byPaymentMethod, byRegion] = await Promise.all([
     db.query<{ method: string; orders: number; revenueCents: number }>(
       `SELECT o.payment_method AS method, count(*)::int AS orders, sum(o.total_cents)::int AS "revenueCents"

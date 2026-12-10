@@ -64,7 +64,7 @@ describe('Continue with Telegram', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Continue with Telegram' }));
     expect(mockApi).toHaveBeenCalledWith('/auth/telegram/start', { method: 'POST', body: { purpose: 'LOGIN' } });
     expect(await screen.findByText('Waiting for Telegram…')).toBeInTheDocument();
-    expect(screen.getByText('Confirm in Telegram. To sign up, share your phone number.')).toBeInTheDocument();
+    expect(screen.getByText('Confirm in Telegram. To sign up, share your phone number, then tap “Sign in”.')).toBeInTheDocument();
     expect(screen.getByText('47')).toBeInTheDocument();
   });
 

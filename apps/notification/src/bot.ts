@@ -131,6 +131,8 @@ async function handleButton(deps: BotDeps, cq: TgCallbackQuery): Promise<void> {
         true,
       ));
     }
+    if (err instanceof ApiError && err.code === 'PAYMENT_REQUIRED')
+      return void (await answer(err.message, true));
     if (err instanceof ApiError && err.status === 404)
       return void (await answer('Order not found.', true));
     logger.error({ err, orderId, code }, 'Telegram order button failed');
@@ -203,7 +205,7 @@ async function handleLoginButton(
         requestId: currentRequestId(),
         ...(result.returnUrl && {
           replyMarkup: {
-            inline_keyboard: [[{ text: '🛒 Back to shop', web_app: { url: result.returnUrl } }]],
+            inline_keyboard: [[{ text: result.returnLabel ?? '🛒 Back to shop', web_app: { url: result.returnUrl } }]],
           },
         }),
       });

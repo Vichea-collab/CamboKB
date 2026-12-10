@@ -77,7 +77,7 @@ export default function Dashboard() {
         />
         <Tile
           icon={ClipboardList}
-          label="Pending orders"
+          label="To confirm"
           value={String(s.pendingCount)}
           sub={s.pendingCount ? 'waiting for you' : 'nothing waiting'}
           to="/admin/orders?status=PENDING"

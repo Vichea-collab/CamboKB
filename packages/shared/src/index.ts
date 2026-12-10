@@ -5,6 +5,7 @@ export * from './types';
 export * from './delivery';
 export * from './promo';
 export * from './status';
+export * from './payment';
 export * from './schemas/common';
 export * from './schemas/auth';
 export * from './schemas/checkout';

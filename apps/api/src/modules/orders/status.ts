@@ -1,4 +1,4 @@
-import { canTransition, type OrderStatus } from '@cambo/shared';
+import { canTransition, needsPaymentFirst, type OrderStatus } from '@cambo/shared';
 import type { AppDeps } from '../../http/app';
 import { AppError, notFound } from '../../http/errors';
 import { publishAdminEvent } from '../../lib/events';
@@ -46,8 +46,10 @@ export async function changeOrderStatus(
 ): Promise<{ number: string; from: OrderStatus; paidOnDelivery: boolean }> {
   const { prisma } = deps;
   const result = await prisma.$transaction(async (tx) => {
+    // Payment before order, the same order the bank confirmation locks them in, so the two cannot deadlock.
+    await tx.$queryRaw`SELECT id FROM "Payment" WHERE "orderId" = ${id}::uuid FOR UPDATE`;
     await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${id}::uuid FOR UPDATE`;
-    const order = await tx.order.findUnique({ where: { id }, include: { items: true } });
+    const order = await tx.order.findUnique({ where: { id }, include: { items: true, payment: true } });
     if (!order) throw notFound('Order');
     if (!canTransition(order.status, status)) {
       throw new AppError(
@@ -55,6 +57,15 @@ export async function changeOrderStatus(
         'INVALID_TRANSITION',
         `Can't change an order from ${order.status} to ${status}`,
         { status: order.status, number: order.number },
+      );
+    }
+    if (status !== 'CANCELLED' && needsPaymentFirst(order.payment, order.status)) {
+      throw new AppError(
+        409,
+        'PAYMENT_REQUIRED',
+        order.payment?.status === 'REFUNDED'
+          ? "This order's payment was refunded, so it can only be cancelled."
+          : "This order isn't paid yet. It can only be cancelled until the KHQR payment is in.",
       );
     }
     if (status === 'CANCELLED') await cancelOrder(tx, order, actorUserId, note);

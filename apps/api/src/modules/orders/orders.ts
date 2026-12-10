@@ -34,6 +34,12 @@ export const abandonedOrder: Prisma.OrderWhereInput = {
   payment: { is: { status: 'EXPIRED' } },
 };
 
+/** A KHQR order whose money has not come in: not a sale yet, and nothing for the shop to confirm. */
+export const waitingForPayment: Prisma.OrderWhereInput = {
+  status: 'PENDING',
+  payment: { is: { method: 'KHQR', status: { not: 'PAID' } } },
+};
+
 export type OrderWithRelations = Order & {
   items: OrderItem[];
   events: OrderStatusEvent[];
@@ -201,7 +207,7 @@ export async function createOrder(
   return { order, created: true };
 }
 
-/** Cancel an order: give back stock and the promo use. Call inside a transaction. */
+/** Cancel an order: give back stock and the promo use, and stop asking for payment. Call inside a transaction. */
 export async function cancelOrder(
   tx: Prisma.TransactionClient,
   order: Order & { items: OrderItem[] },
@@ -221,6 +227,12 @@ export async function cancelOrder(
       data: { usedCount: { decrement: 1 } },
     });
   }
+  // Nothing is owed any more, so no QR is shown. A QR the customer already saved can still be paid until it
+  // runs out: the payment sweep keeps watching for that (see `stillWatched`).
+  await tx.payment.updateMany({
+    where: { orderId: order.id, method: 'KHQR', status: 'PENDING' },
+    data: { status: 'UNPAID' },
+  });
   await tx.order.update({ where: { id: order.id }, data: { status: 'CANCELLED' } });
   await tx.orderStatusEvent.create({
     data: {

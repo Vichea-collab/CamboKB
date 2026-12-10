@@ -254,7 +254,7 @@ describe('Continue with Telegram (login by deep link)', () => {
   });
 
   describe('an account that is not linked to Telegram yet', () => {
-    it('links the account whose phone is shared, then logs in (no confirm button needed)', async () => {
+    it('links the account whose phone is shared, and logs in only after the Sign in tap', async () => {
       ctx = await createTestApp({
         config: { ...ctx.deps.config, webOrigin: ['https://shop.example.com', WEB_ORIGIN] },
       });
@@ -265,13 +265,31 @@ describe('Continue with Telegram (login by deep link)', () => {
       expect(lastText()).toContain('Chrome on Android');
       await sendContact(ctx, 777, '85512345678');
       expect(said.at(-2)?.replyMarkup).toEqual({ remove_keyboard: true });
-      expect(markupOf(said.at(-1))).toContain('"web_app":{"url":"https://shop.example.com/login"}');
-      expect((await statusOf(agent, requestId)).status).toBe('VERIFIED');
+      expect(lastText()).toContain('Sign in to Cambo Keyboard Supply as Admin-made?');
+      expect(lastText()).toContain('Confirm only if you started this sign-in.');
+      expect(markupOf(said.at(-1))).toContain(`login:${requestId}:y`);
+      expect((await statusOf(agent, requestId)).status).toBe('PENDING');
+      expect((await complete(agent, requestId)).status).toBe(409);
+      expect((await tap(ctx, requestId, 'y', 777)).body).toMatchObject({
+        outcome: 'confirmed',
+        returnUrl: 'https://shop.example.com/login',
+        returnLabel: '🛒 Back to shop',
+      });
       const done = await complete(agent, requestId);
       expect(done.status).toBe(200);
       expect(done.body.user.id).toBe(user.id);
       const after = await ctx.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
       expect(after).toMatchObject({ telegramUserId: 777n, telegramChatId: 777n, telegramUsername: 'dara777', name: 'Admin-made' });
+    });
+
+    it("someone who opens another person's link, shares their number and says \"Not me\" signs nobody in", async () => {
+      await createUser(ctx.prisma, { phone: '+85512345678' });
+      const attacker = await startLogin(ctx);
+      await sendStart(ctx, 777, attacker.token);
+      await sendContact(ctx, 777, '85512345678');
+      expect((await tap(ctx, attacker.requestId, 'n', 777)).body.outcome).toBe('declined');
+      expect((await complete(attacker.agent, attacker.requestId)).status).toBe(409);
+      expect((await attacker.agent.get('/api/v1/auth/me')).status).toBe(401);
     });
 
     it('refuses a phone that is linked to a different Telegram account, and changes nothing', async () => {
@@ -310,6 +328,7 @@ describe('Continue with Telegram (login by deep link)', () => {
       const { agent, requestId, token } = await startLogin(ctx);
       await sendStart(ctx, 777, token);
       await sendContact(ctx, 777, '85512345678');
+      await tap(ctx, requestId, 'y', 777);
       const done = await complete(agent, requestId);
       expect(done.status).toBe(200);
       expect(done.body.user).toMatchObject({ phone: '+85512345678', name: 'Dara', telegramUsername: 'dara777', role: 'CUSTOMER' });

@@ -40,5 +40,9 @@ export async function confirmLogin(
   });
   if (count !== 1) return reply('expired', s.loginExpired);
   const returnUrl = loginReturnUrl(deps);
-  return { ...reply('confirmed', returnUrl ? s.loginBackToShop : s.loginDone), returnUrl };
+  return {
+    ...reply('confirmed', returnUrl ? s.loginBackToShop : s.loginDone),
+    returnUrl,
+    ...(returnUrl ? { returnLabel: s.backToShopButton } : {}),
+  };
 }
