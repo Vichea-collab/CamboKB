@@ -8,7 +8,7 @@ Start Docker Desktop on the Mac, then open `~/Applications/Start CamboKB Jenkins
 
 ## Configure a controller and agent
 
-1. Copy [the controller Compose file](../jenkins/compose.yml) to a separate directory on the Droplet, such as `/opt/cambo-jenkins`, as `compose.yml`. From that directory run `docker compose up -d`. Jenkins stores its configuration in a named volume, listens on loopback port 8090, and defaults to a 512 MiB memory limit and half a CPU. Set `JENKINS_MEMORY_LIMIT` or `JENKINS_CPUS` to adjust these limits. If 8090 is occupied, set `JENKINS_HTTP_PORT` and use the new server port in the SSH forward below. On the 1 GB Droplet, check that the shop remains healthy while Jenkins starts and installs plugins.
+1. Copy [the controller Compose file](../infra/jenkins/compose.yml) to a separate directory on the Droplet, such as `/opt/cambo-jenkins`, as `compose.yml`. From that directory run `docker compose up -d`. Jenkins stores its configuration in a named volume, listens on loopback port 8090, and defaults to a 512 MiB memory limit and half a CPU. Set `JENKINS_MEMORY_LIMIT` or `JENKINS_CPUS` to adjust these limits. If 8090 is occupied, set `JENKINS_HTTP_PORT` and use the new server port in the SSH forward below. On the 1 GB Droplet, check that the shop remains healthy while Jenkins starts and installs plugins.
 2. Use an administrator SSH account that allows forwarding. The restricted production deploy key is for the pipeline's deploy step.
 
    ```bash

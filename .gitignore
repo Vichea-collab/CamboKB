@@ -17,5 +17,5 @@ scrape/cambokb-scrape.zip
 # Cloudflare tunnel credentials (a secret)
 cloudflared-credentials.json
 
-# Database backups (scripts/backup.sh)
+# Database backups (infra/scripts/backup.sh)
 backups/

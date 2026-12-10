@@ -27,13 +27,13 @@ jobs:
       # Only the script, not the whole repository.
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: scripts/pipeline-notify.mjs
+          sparse-checkout: infra/scripts/pipeline-notify.mjs
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Tell the group
-        run: node scripts/pipeline-notify.mjs event
+        run: node infra/scripts/pipeline-notify.mjs event
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

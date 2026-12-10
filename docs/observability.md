@@ -13,7 +13,7 @@ Everything here runs with `docker compose --profile observability up --build` (a
 ## Metrics
 
 Each service exposes `GET /metrics` (Prometheus text format) on its own port; nginx never routes it. Prometheus scrapes every
-15 s (`observability/prometheus/prometheus.yml`). Check http://localhost:9090/targets: every job should be UP.
+15 s (`infra/observability/prometheus/prometheus.yml`). Check http://localhost:9090/targets: every job should be UP.
 
 | Question | Metric | Dashboard panel |
 |---|---|---|
@@ -34,7 +34,7 @@ PostgreSQL). A healthy shop shows mostly hits; a run of `error` means Redis is d
 does not break it. The two panels at the bottom of *Cambo Supply: services* show the hit ratio over 5 minutes and the
 requests by result. Redis itself has no exporter: its health is its container health check and the `error` counter.
 
-Alert rules (`observability/prometheus/alerts.yml`, see Prometheus → Alerts): ServiceDown, HighErrorRate, SlowRequests,
+Alert rules (`infra/observability/prometheus/alerts.yml`, see Prometheus → Alerts): ServiceDown, HighErrorRate, SlowRequests,
 EventsBacklog, EventsGivenUp, TelegramBacklog, TelegramMessagesFailing, ContainerMemoryHigh.
 
 > Per-container CPU and memory (cAdvisor) need a Linux host. On Docker Desktop for Mac only the whole VM is visible; the

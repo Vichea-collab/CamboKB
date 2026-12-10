@@ -59,7 +59,7 @@ undoes an upload it cannot record.
 
 **Quality.** About 400 automated tests, including a test that starts the api, report and notification service as real HTTP
 servers with their own databases and follows an order through all three (and through "notification service down, then back").
-A `scripts/smoke.sh` checks the whole Docker stack: every service and database, secrets between services, metrics, logs and dashboards.
+The smoke test at `infra/scripts/smoke.sh` checks every service and database, secrets between services, metrics, logs and dashboards.
 
 ## 5. DevOps workflow
 

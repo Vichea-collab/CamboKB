@@ -80,7 +80,7 @@ Admins today are normal users with `role = ADMIN` who use the same login. Not de
 1. Do admins also log in only with Telegram? *Proposed: yes, same flow. The owner's Telegram is already linked for
    the order buttons, and keeping one password path alive keeps all the code we are deleting.*
 2. If the owner loses their Telegram account, how do they get back in? *Proposed: a server command
-   `npm run admin:unlink-telegram -w api -- <phone>`, run over SSH, the same way as `admin:promote`.*
+   `npm run admin:unlink-telegram -w @cambo/api -- <phone>`, run over SSH, the same way as `admin:promote`.*
 3. Should admin sessions be shorter (for example 1 day instead of the customer setting)?
 
 Until this is answered, tasks marked **[admin-gated]** wait.

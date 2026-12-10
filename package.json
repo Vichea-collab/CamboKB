@@ -3,26 +3,26 @@
   "private": true,
   "type": "module",
   "workspaces": [
-    "shared",
-    "service-kit",
-    "api",
-    "file",
-    "report",
-    "notification",
-    "web"
+    "packages/shared",
+    "packages/service-kit",
+    "apps/api",
+    "apps/file",
+    "apps/report",
+    "apps/notification",
+    "apps/web"
   ],
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "dev": "node scripts/dev.mjs",
+    "dev": "node infra/scripts/dev.mjs",
     "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspaces --if-present && npm run test:scripts",
-    "test:scripts": "node --test scripts/pipeline-notify.test.mjs scripts/server-deploy.test.mjs",
+    "test:scripts": "node --test infra/scripts/pipeline-notify.test.mjs infra/scripts/server-deploy.test.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "db:sync-live": "node scripts/sync-live.mjs"
+    "db:sync-live": "node infra/scripts/sync-live.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

@@ -1,7 +1,7 @@
 name: Deploy
 
 # Runs by itself after CI passes on a push to main: the server updates itself to exactly the commit CI just tested,
-# checks the shop, and goes back to the previous version if a check fails (scripts/server-deploy.sh does the work on the
+# checks the shop, and goes back to the previous version if a check fails (infra/scripts/server-deploy.sh does the work on the
 # server). It does nothing until the repository variable DEPLOY_ENABLED is `true`. Start it by hand (Actions -> Deploy
 # -> Run workflow) to deploy or go back to any commit of main.
 #
@@ -58,7 +58,7 @@ jobs:
       - uses: actions/checkout@v4
         continue-on-error: true
         with:
-          sparse-checkout: scripts/pipeline-notify.mjs
+          sparse-checkout: infra/scripts/pipeline-notify.mjs
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -68,7 +68,7 @@ jobs:
       - name: Announce deploy is running
         continue-on-error: true
         timeout-minutes: 2
-        run: node scripts/pipeline-notify.mjs start
+        run: node infra/scripts/pipeline-notify.mjs start
         env:
           RUN_TITLE: Deploy
           RUN_SHA: ${{ steps.tag.outputs.sha }}
@@ -99,12 +99,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: scripts/pipeline-notify.mjs
+          sparse-checkout: infra/scripts/pipeline-notify.mjs
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node scripts/pipeline-notify.mjs run
+      - run: node infra/scripts/pipeline-notify.mjs run
         env:
           RUN_TITLE: Deploy
           RUN_SHA: ${{ needs.deploy.outputs.sha }}

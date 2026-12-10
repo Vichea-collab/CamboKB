@@ -55,23 +55,23 @@ jobs:
       - name: Announce CI is running
         continue-on-error: true
         timeout-minutes: 2
-        run: node scripts/pipeline-notify.mjs start
+        run: node infra/scripts/pipeline-notify.mjs start
         env:
           RUN_TITLE: CI
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           TELEGRAM_PIPELINE_THREAD_ID: ${{ vars.TELEGRAM_PIPELINE_THREAD_ID }}
       - run: npm ci
-      - run: npx prisma generate --schema api/prisma/schema.prisma
+      - run: npx prisma generate --schema apps/api/prisma/schema.prisma
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test --workspace shared
-      - run: npm test --workspace service-kit
-      - run: npm test --workspace api
-      - run: npm test --workspace file
-      - run: npm test --workspace report
-      - run: npm test --workspace notification
-      - run: npm test --workspace web
+      - run: npm test --workspace @cambo/shared
+      - run: npm test --workspace @cambo/service-kit
+      - run: npm test --workspace @cambo/api
+      - run: npm test --workspace @cambo/file
+      - run: npm test --workspace @cambo/report
+      - run: npm test --workspace @cambo/notification
+      - run: npm test --workspace @cambo/web
       - run: npm run test:scripts
       - run: npm run build
 
@@ -114,7 +114,7 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: .
-          file: docker/${{ matrix.service }}.Dockerfile
+          file: infra/docker/${{ matrix.service }}.Dockerfile
           push: ${{ env.PUBLISH == 'true' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -134,7 +134,7 @@ jobs:
       - name: Start every service, its database and the monitoring
         run: docker compose --profile observability up -d --build --wait --wait-timeout 600
       - name: Smoke test
-        run: scripts/smoke.sh
+        run: infra/scripts/smoke.sh
       - name: Logs (when something failed)
         if: failure()
         run: docker compose --profile observability logs --no-color --tail 200
@@ -153,12 +153,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: scripts/pipeline-notify.mjs
+          sparse-checkout: infra/scripts/pipeline-notify.mjs
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node scripts/pipeline-notify.mjs run
+      - run: node infra/scripts/pipeline-notify.mjs run
         env:
           RUN_TITLE: CI
           RUN_RESULTS: ${{ toJSON(needs) }}

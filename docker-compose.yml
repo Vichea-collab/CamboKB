@@ -53,7 +53,7 @@ services:
 
   # --- services ---------------------------------------------------------------
   file:
-    build: { context: ., dockerfile: docker/file.Dockerfile }
+    build: { context: ., dockerfile: infra/docker/file.Dockerfile }
     restart: unless-stopped
     environment:
       FILE_DATABASE_URL: postgresql://cambo:cambo@file-db:5432/cambo_files
@@ -63,7 +63,7 @@ services:
     depends_on: { file-db: { condition: service_healthy } }
 
   report:
-    build: { context: ., dockerfile: docker/report.Dockerfile }
+    build: { context: ., dockerfile: infra/docker/report.Dockerfile }
     restart: unless-stopped
     environment:
       REPORT_DATABASE_URL: postgresql://cambo:cambo@report-db:5432/cambo_reports
@@ -71,7 +71,7 @@ services:
     depends_on: { report-db: { condition: service_healthy } }
 
   notification:
-    build: { context: ., dockerfile: docker/notification.Dockerfile }
+    build: { context: ., dockerfile: infra/docker/notification.Dockerfile }
     restart: unless-stopped
     environment:
       NOTIFICATION_DATABASE_URL: postgresql://cambo:cambo@notification-db:5432/cambo_notifications
@@ -79,7 +79,7 @@ services:
       API_URL: http://api:4000
       API_INTERNAL_SECRET: local-compose-api-internal-secret-3c8f20a9d6
       WEB_ORIGIN: http://localhost:${WEB_PORT:-8080}
-      # Telegram: copy your bot settings from notification/.env (never commit the token)
+      # Telegram: copy your bot settings from apps/notification/.env (never commit the token)
       TELEGRAM_MODE: ${TELEGRAM_MODE:-off}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_ADMIN_CHAT_ID: ${TELEGRAM_ADMIN_CHAT_ID:-}
@@ -88,7 +88,7 @@ services:
     depends_on: { notification-db: { condition: service_healthy } }
 
   api:
-    build: { context: ., dockerfile: docker/api.Dockerfile }
+    build: { context: ., dockerfile: infra/docker/api.Dockerfile }
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://cambo:cambo@db:5432/cambo_supply
@@ -110,7 +110,7 @@ services:
       REDIS_URL: redis://redis:6379
       # The containers run in production mode, where the api needs a 64-hex key to start. This default is a placeholder for
       # the local stack only (it is public, so Mini App signatures are not really checked here). For real Mini App tests,
-      # set TELEGRAM_WEBAPP_KEY (see api/.env.example). Never use this value in production.
+      # set TELEGRAM_WEBAPP_KEY (see apps/api/.env.example). Never use this value in production.
       TELEGRAM_WEBAPP_KEY: ${TELEGRAM_WEBAPP_KEY:-0000000000000000000000000000000000000000000000000000000000000000}
     depends_on:
       db: { condition: service_healthy }
@@ -122,7 +122,7 @@ services:
   web:
     build:
       context: .
-      dockerfile: docker/web.Dockerfile
+      dockerfile: infra/docker/web.Dockerfile
       args:
         VITE_TELEGRAM_BOT_USERNAME: '${TELEGRAM_BOT_USERNAME:-}'
         VITE_SITE_URL: http://localhost:${WEB_PORT:-8080}
@@ -137,8 +137,8 @@ services:
     restart: unless-stopped
     command: ['--config.file=/etc/prometheus/prometheus.yml', '--storage.tsdb.retention.time=7d']
     volumes:
-      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - ./observability/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ./infra/observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/observability/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
       - prometheus-data:/prometheus
     ports: ['127.0.0.1:${PROMETHEUS_PORT:-9090}:9090']
 
@@ -159,7 +159,7 @@ services:
     restart: unless-stopped
     command: ['-config.file=/etc/loki/loki.yml']
     volumes:
-      - ./observability/loki/loki.yml:/etc/loki/loki.yml:ro
+      - ./infra/observability/loki/loki.yml:/etc/loki/loki.yml:ro
       - loki-data:/loki
 
   alloy:
@@ -171,7 +171,7 @@ services:
       # Which Compose project's containers to collect logs from.
       COMPOSE_PROJECT: ${COMPOSE_PROJECT_NAME:-cambo-supply}
     volumes:
-      - ./observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - ./infra/observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - alloy-data:/var/lib/alloy/data
     depends_on: [loki]
@@ -187,8 +187,8 @@ services:
       GF_ANALYTICS_REPORTING_ENABLED: 'false'
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/services.json
     volumes:
-      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./infra/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
     ports: ['127.0.0.1:${GRAFANA_PORT:-3001}:3000']
     depends_on: [prometheus, loki]

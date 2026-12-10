@@ -4,11 +4,11 @@ This guide covers the DigitalOcean deployment. See [Jenkins](jenkins.md) for run
 
 ## 0. What is already done
 
-- [x] A Dockerfile for each service (`docker/*.Dockerfile`) and a Compose file for local use (`docker-compose.yml`)
+- [x] A Dockerfile for each service (`infra/docker/*.Dockerfile`) and a Compose file for local use (`docker-compose.yml`)
       and for a server (`docker-compose.prod.yml`), each service with its own database.
 - [x] CI builds and tests everything on every push and publishes five images to GitHub Container Registry on `main` and `v*` tags.
 - [x] `deploy.yml`: deploys after successful CI on `main` when enabled and supports manual rollback.
-- [x] `scripts/smoke.sh` proves a running stack is wired up (also run by CI).
+- [x] `infra/scripts/smoke.sh` proves a running stack is wired up (also run by CI).
 - [x] Monitoring (Prometheus, Grafana, Loki, Alloy, cAdvisor) in the same Compose file, with dashboards and alert rules.
 - [x] Cloudflare: an optional Tunnel container, nginx reads the visitor's real address from Cloudflare's header (tested).
 - [x] DigitalOcean: a backup script (backup and restore tested), capped container logs, a sizing and firewall guide.
@@ -59,7 +59,7 @@ After creating it, on the server: install Docker (`curl -fsSL https://get.docker
    from the repository variable `COMPOSE_PROFILES`). The container forwards the hostname to `web:80`, so there is
    nothing more to set in the dashboard, except SSL/TLS **Full** and **Always Use HTTPS**. This does not need Zero
    Trust to be switched on. To retire it: `cloudflared tunnel delete cambokb` and remove the DNS record.
-3. **The shop's real visitor address.** nginx reads Cloudflare's `CF-Connecting-IP` (`docker/nginx/real-ip.inc.template`;
+3. **The shop's real visitor address.** nginx reads Cloudflare's `CF-Connecting-IP` (`infra/docker/nginx/real-ip.inc.template`;
    tested). Without it the api would see one address for every shopper and its per-address login limit would lock them
    out together.
 4. **Let Telegram in.** Telegram's servers call `https://shop.example.com/telegram/webhook`. Cloudflare's bot protection
@@ -86,7 +86,7 @@ open 80 to Cloudflare's ranges only in the Cloud Firewall, and note Cloudflare w
 On the server, in a folder such as `/opt/cambo-supply`:
 
 ```bash
-# copy docker-compose.prod.yml and the observability/ folder there (deploy.yml does this for you)
+# copy docker-compose.prod.yml and the infra/observability/ folder there (deploy.yml does this for you)
 cp .env.production.example .env.production
 openssl rand -base64 36        # run once per secret / password
 ```
@@ -120,7 +120,7 @@ Each service creates its own tables on start. The notification service registers
 `PUBLIC_ORIGIN/telegram/webhook` by itself.
 
 Check the production catalog with `curl -fsS 'https://shop.example.com/api/v1/products?pageSize=1'`. Run
-`scripts/smoke.sh` on a local or CI Compose stack, where it can stop Redis and insert test events.
+`infra/scripts/smoke.sh` on a local or CI Compose stack, where it can stop Redis and insert test events.
 
 ## 4a. On a 1 GB server
 
@@ -130,12 +130,12 @@ metrics to Grafana Cloud's free tier), and memory limits. Measured with made-up 
 and no out-of-memory with shoppers, PDFs and a large photo at the same time.
 
 ```bash
-ssh root@<server> 'bash -s' < scripts/server-setup.sh      # once: swap, updates, firewall, Docker, deploy user
-scripts/grafana-cloud-setup.sh                             # once, on your computer: saves .env.grafana
+ssh root@<server> 'bash -s' < infra/scripts/server-setup.sh      # once: swap, updates, firewall, Docker, deploy user
+infra/scripts/grafana-cloud-setup.sh                       # once, on your computer: saves .env.grafana
 # on the server, as deploy, in /opt/cambo-supply (with API_DB_PASSWORD, REDIS_PASSWORD and the .env.grafana lines in .env.production):
 export COMPOSE_FILE=docker-compose.prod.yml:docker-compose.small.yml COMPOSE_PROFILES=tunnel,cloud
 docker compose --env-file .env.production up -d
-node scripts/grafana-cloud-dashboards.mjs services | pbcopy   # paste into Grafana: Dashboards, New, Import (then: logs)
+node infra/scripts/grafana-cloud-dashboards.mjs services | pbcopy   # paste into Grafana: Dashboards, New, Import (then: logs)
 ```
 
 The firewall allows a few SSH connections per half minute, so scripts should reuse one connection.
@@ -186,13 +186,13 @@ fail the signature check and customers fall back to the bot link, so nothing loc
 **Release order (the database changes in two steps, so a rollback is always possible).**
 
 1. **Release 1** (api tasks 2 to 7): `passwordHash` becomes optional and nothing reads it. Before deploying, add
-   `TELEGRAM_WEBAPP_KEY` to the server's `.env.production`, and take a backup (`scripts/backup.sh`, see section 6).
+   `TELEGRAM_WEBAPP_KEY` to the server's `.env.production`, and take a backup (`infra/scripts/backup.sh`, see section 6).
    Deploy as in section 5.
 2. **Watch it** (at least a day with real traffic): login and sign-up errors in Grafana (Loki, `service=api`, path
    `/auth/`), the count of failed `/auth/telegram/webapp` calls, `login-confirm` calls from the bot, and the `cs_session`
    logins per hour against the days before. A drop to zero is the alarm.
 3. **Release 2** (api task 9): the migration that drops `passwordHash`, `passwordChangedAt` and the `RESET` value. It
-   cannot be undone by an image rollback, so run `scripts/backup.sh` first and keep that backup until the release has
+   cannot be undone by an image rollback, so run `infra/scripts/backup.sh` first and keep that backup until the release has
    run a week.
 4. **Rollback.** Before Release 2: deploy the previous image tag only (section 5); the database needs nothing, because
    Release 1 only added a nullable column and a new enum value. After Release 2: restore the backup taken just before it,
@@ -200,15 +200,23 @@ fail the signature check and customers fall back to the bot link, so nothing loc
 
 **Owner recovery (lost Telegram account).** There is no password to fall back on. Over SSH, on the server:
 `docker compose -f docker-compose.prod.yml --env-file .env.production exec api node dist/unlink-telegram.js <phone>`
-(the production form of `npm run admin:unlink-telegram -w api -- <phone>`; npm script `admin:unlink-telegram:prod`). It clears the
+(the production form of `npm run admin:unlink-telegram -w @cambo/api -- <phone>`; npm script `admin:unlink-telegram:prod`). It clears the
 Telegram link and ends that account's sessions. The owner then opens the bot, shares their phone number and logs in
 with the new Telegram account. Admin sessions last `ADMIN_SESSION_TTL_DAYS` days (default 1) from login and do not extend with use. For a customer, use **Unlink Telegram** on the customer page in Admin.
 
 ## 5. Later deploys
 
+Before the first release with the `infra/` layout, replace the installed deploy script. Run the install command as an administrator on the server from a trusted checkout of the reorganized revision.
+
+```bash
+sudo install -o root -g root -m 0755 infra/scripts/server-deploy.sh /usr/local/bin/cambo-deploy
+```
+
+The updated script accepts releases from both layouts, including rollback to an older commit. For new cron entries or when updating an existing backup schedule after deployment, use `infra/scripts/backup.sh`.
+
 - By hand: `IMAGE_TAG=sha-1a2b3c4 docker compose -f docker-compose.prod.yml --env-file .env.production pull && … up -d`.
 - **Automatic deploys.** With `DEPLOY_ENABLED=true` and `JENKINS_RELEASE_ENABLED` unset, every push to `main` that passes CI goes
-  live: `deploy.yml` asks the server to update itself to that commit. `scripts/server-deploy.sh` (installed there as
+  live: `deploy.yml` asks the server to update itself to that commit. `infra/scripts/server-deploy.sh` (installed there as
   `/usr/local/bin/cambo-deploy`) makes sure the commit is part of `main`, pulls its images, backs up, switches, checks the
   home page, products, a photo, every service, Telegram's route and the public address, and goes back by itself if a
   check fails. GitHub's key can do nothing else on the server: in `~deploy/.ssh/authorized_keys` it is
@@ -218,7 +226,7 @@ with the new Telegram account. Admin sessions last `ADMIN_SESSION_TTL_DAYS` days
 
 ## 6. Backups
 
-`scripts/backup.sh` dumps all four databases (checked for validity) into `backups/<timestamp>/` and removes old ones.
+`infra/scripts/backup.sh` dumps all four databases (checked for validity) into `backups/<timestamp>/` and removes old ones.
 Run it nightly from cron and copy the folder off the Droplet (R2 or Spaces, with `BACKUP_UPLOAD_CMD`); the script's
 header has the exact lines. A restore was tested: `gunzip -c <file> | docker compose … exec -T db psql -U cambo -d cambo_supply`.
 Droplet backups (weekly snapshots) are a second layer, not a replacement. The report database can be rebuilt from the
@@ -228,7 +236,7 @@ api's data (README → "Rebuilding the report database"). Container logs are cap
 ## 7. Watching it
 
 `ssh -L 3001:127.0.0.1:3001 <server>` then open http://localhost:3001 (user `admin`). Prometheus is on 9090 the same way.
-Connect Alertmanager (or Grafana alerting) to be messaged when an alert in `observability/prometheus/alerts.yml` fires.
+Connect Alertmanager (or Grafana alerting) to be messaged when an alert in `infra/observability/prometheus/alerts.yml` fires.
 
 ## 8. Before announcing
 

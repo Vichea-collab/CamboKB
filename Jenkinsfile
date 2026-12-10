@@ -33,7 +33,7 @@ pipeline {
 
     stage('Lint, test, build and smoke') {
       steps {
-        sh 'bash scripts/jenkins-checks.sh'
+        sh 'bash infra/scripts/jenkins-checks.sh'
       }
     }
 
@@ -70,11 +70,11 @@ pipeline {
               fi
               missing="$missing $service"
               if [ "$service" = web ]; then
-                docker build --platform linux/amd64 -f docker/web.Dockerfile -t "$image" \\
+                docker build --platform linux/amd64 -f infra/docker/web.Dockerfile -t "$image" \\
                   --build-arg "VITE_SITE_URL=$PUBLIC_ORIGIN" \\
                   --build-arg "VITE_TELEGRAM_BOT_USERNAME=$TELEGRAM_BOT_USERNAME" .
               else
-                docker build --platform linux/amd64 -f "docker/$service.Dockerfile" -t "$image" .
+                docker build --platform linux/amd64 -f "infra/docker/$service.Dockerfile" -t "$image" .
               fi
             done
             for service in $missing; do

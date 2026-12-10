@@ -67,7 +67,7 @@ and `@cambo/service-kit` (logger, metrics, request ids, migrations). Services sh
    - notification → api: a chat message that needs accounts or orders (`/internal/telegram/updates`) and the owner's
      order buttons (`/internal/orders/:id/status`);
    - api → notification: status and "send a test message".
-2. **Events from the api to report and notification.** Defined once as zod schemas in `shared/src/events.ts`:
+2. **Events from the api to report and notification.** Defined once as zod schemas in `packages/shared/src/events.ts`:
    `order.snapshot` (to report), and `order.placed`, `order.status_changed`, `payment.confirmed`, `payment.expired`,
    `admin.alert` (to notification).
 

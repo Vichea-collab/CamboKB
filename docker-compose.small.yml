@@ -6,7 +6,7 @@
 # their APIs are exactly the same. What changes:
 #
 #   * One Postgres server instead of four. Every service still has its own database and its own login, and cannot open
-#     another service's database (docker/postgres/service-databases.sh).
+#     another service's database (infra/docker/postgres/service-databases.sh).
 #   * Grafana, Prometheus, Loki and cAdvisor do not run here. Alloy (profile "cloud") sends the logs and metrics to
 #     Grafana Cloud's free tier instead.
 #   * Smaller memory settings, and limits: when memory runs out, Chromium is given up first and Postgres last.
@@ -39,7 +39,7 @@ services:
       REPORT_DB_PASSWORD: ${REPORT_DB_PASSWORD}
       NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD}
     volumes:
-      - ./docker/postgres/service-databases.sh:/docker-entrypoint-initdb.d/10-service-databases.sh:ro
+      - ./infra/docker/postgres/service-databases.sh:/docker-entrypoint-initdb.d/10-service-databases.sh:ro
     mem_limit: 200m
     oom_score_adj: -500
 
@@ -123,7 +123,7 @@ services:
       GRAFANA_CLOUD_PROM_USER: ${GRAFANA_CLOUD_PROM_USER:-}
       GRAFANA_CLOUD_TOKEN: ${GRAFANA_CLOUD_TOKEN:-}
     volumes: !override
-      - ./observability/alloy/cloud.alloy:/etc/alloy/config.alloy:ro
+      - ./infra/observability/alloy/cloud.alloy:/etc/alloy/config.alloy:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro
