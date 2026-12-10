@@ -18,14 +18,25 @@
   --color-danger: #f87171;
   /* Behind product photos: darker than the page so white-background photos don't glow. */
   --color-well: #0b0e12;
+  /* Mixed into a loading block, to lift it off the surface. */
+  --color-bone-tint: #fff;
+
+  /* Green and red as text. Fills keep the bright colour; words need more contrast on a light page. Yellow stays the same in both. */
+  --text-color-green: var(--color-green);
+  --text-color-danger: var(--color-danger);
+
+  --color-shadow: rgb(0 0 0 / 0.5);
+  --color-shadow-soft: rgb(0 0 0 / 0.28);
+  --color-sheen: rgb(255 255 255 / 0.05);
+  --color-key-off-edge: rgb(0 0 0 / 0.35);
 
   --font-sans: 'Plus Jakarta Sans', 'Noto Sans Khmer', ui-sans-serif, system-ui, sans-serif;
   --font-display:
     'Bricolage Grotesque', 'Plus Jakarta Sans', 'Noto Sans Khmer', ui-sans-serif, sans-serif;
 
-  --shadow-pop: 0 12px 32px rgb(0 0 0 / 0.5);
+  --shadow-pop: 0 12px 32px var(--color-shadow);
   --shadow-glow: 0 6px 20px rgb(255 183 3 / 0.28);
-  --shadow-lift: 0 1px 0 rgb(255 255 255 / 0.05) inset, 0 8px 24px rgb(0 0 0 / 0.28);
+  --shadow-lift: 0 1px 0 var(--color-sheen) inset, 0 8px 24px var(--color-shadow-soft);
 
   --ease-key: cubic-bezier(0.3, 1.4, 0.5, 1);
 }
@@ -39,6 +50,29 @@
   :root {
     --hdr-h: 64px;
   }
+}
+
+/* Light theme: the same names, other values, so every page follows without its own light styles. */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --color-bg: #f4f5f7;
+  --color-surface: #ffffff;
+  --color-card: #ffffff;
+  --color-raised: #e6e9ef;
+  --color-line: rgb(15 23 42 / 0.11);
+  --color-line-strong: rgb(15 23 42 / 0.2);
+  --color-ink: #151a21;
+  --color-muted: #545d6e;
+  --color-green: #059669;
+  --color-danger: #c81e1e;
+  --color-well: #eceef2;
+  --color-bone-tint: #000;
+  --text-color-green: #047857;
+  --text-color-danger: #b91c1c;
+  --color-shadow: rgb(15 23 42 / 0.16);
+  --color-shadow-soft: rgb(15 23 42 / 0.08);
+  --color-sheen: transparent;
+  --color-key-off-edge: rgb(15 23 42 / 0.16);
 }
 
 html {
@@ -103,11 +137,10 @@ textarea {
   &[aria-invalid='true'] {
     @apply border-danger/70;
   }
-  /* Dropdowns: our own chevron, a roomy hit area, and the dark list the browser draws when it opens. */
+  /* Dropdowns: our own chevron, a roomy hit area, and the list the browser draws when it opens. */
   &:is(select) {
     appearance: none;
     cursor: pointer;
-    color-scheme: dark;
     padding-right: 2.75rem;
     text-overflow: ellipsis;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23919bab' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
@@ -237,7 +270,7 @@ select.field option {
     background-color: var(--color-raised);
     background-image: none;
     color: var(--color-muted);
-    box-shadow: 0 3px 0 rgb(0 0 0 / 0.35);
+    box-shadow: 0 3px 0 var(--color-key-off-edge);
   }
 }
 
@@ -314,7 +347,8 @@ select.field option {
   }
 
   .store-nav-cart {
-    margin-top: -1.5rem;
+    /* Centred on the bar's top line, half above and half inside. The bottom margin keeps "Cart" level with the other labels. */
+    margin-block: -2rem 0.5rem;
     width: 3.5rem;
     height: 3.5rem;
   }
@@ -329,42 +363,31 @@ select.field option {
   }
 
   @media (width < 48rem) {
-    .store-layout {
-      --store-nav-height: calc(3.5rem + 1px + var(--bar-safe));
-    }
-
     .store-content {
       padding-bottom: calc(7rem + var(--bar-safe));
     }
+  }
+}
 
-    .store-action-bar {
-      bottom: var(--store-nav-height);
-      padding-bottom: 0.75rem;
-    }
-
-    .store-action-bar::after {
-      display: none;
-    }
-
-    .store-layout:has(.store-action-bar) .store-content {
-      padding-bottom: calc(var(--store-nav-height) + 6rem);
-    }
-
-    /* The raised Cart button sits within the tab row when purchase actions fill the row above it. */
-    .store-layout:has(.store-action-bar) .store-nav-cart {
-      margin-top: 0;
-      width: 2rem;
-      height: 2rem;
-    }
-
-    .store-layout:has(.store-action-bar) .store-nav-cart-count {
-      top: -0.125rem;
-      right: -0.5rem;
-      min-width: 0.875rem;
-      padding-inline: 0.125rem;
-      font-size: 0.5625rem;
-      line-height: 0.875rem;
-    }
+/* A page with its own buttons at the bottom (add to cart, place order) has no shop menu on a phone: two bars would take
+   too much of the screen. Cart moves up to the header, and the name gives it room. Not in a layer, so these win over
+   the utilities on the same elements. */
+@media (width < 48rem) {
+  .store-layout:has(.store-action-bar) .store-nav {
+    display: none;
+  }
+  .store-layout:has(.store-action-bar) .store-header-cart {
+    display: grid;
+  }
+}
+@media (width < 30rem) {
+  .store-layout:has(.store-action-bar) .store-brand-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
@@ -372,7 +395,7 @@ select.field option {
 @layer components {
   .bone {
     border-radius: 0.375rem;
-    background: color-mix(in srgb, var(--color-raised) 92%, white);
+    background: color-mix(in srgb, var(--color-raised) 92%, var(--color-bone-tint));
     animation: bone 1.6s ease-in-out infinite;
   }
   /* Stands for text: an invisible character gives it that text's height and baseline. */

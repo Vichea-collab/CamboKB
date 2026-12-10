@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
+import { ThemeToggle } from '../../app/ThemeToggle';
 import { api } from '../../shared/lib/api';
 import { Drawer } from '../../shared/ui/Drawer';
 import { Toast } from '../../shared/ui/Toast';
@@ -109,9 +110,12 @@ export function AdminLayout({ children }: { children: ReactNode }) {
           {SETUP.map((i) => link(i))}
         </nav>
         <div className="mt-auto space-y-3">
-          <Link to="/" className="btn-ghost w-full justify-start gap-2.5 px-3 text-sm">
-            <ShoppingBag className="size-[18px] text-yellow" aria-hidden /> Go to shop
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link to="/" className="btn-ghost flex-1 justify-start gap-2.5 px-3 text-sm">
+              <ShoppingBag className="size-[18px] text-yellow" aria-hidden /> Go to shop
+            </Link>
+            <ThemeToggle />
+          </div>
           <p
             className="flex items-center gap-2 truncate px-3 text-xs text-muted"
             title={
@@ -135,9 +139,12 @@ export function AdminLayout({ children }: { children: ReactNode }) {
       {/* Phone top bar */}
       <header className="no-print sticky top-0 z-30 flex min-h-14 items-center justify-between border-b border-line bg-bg/90 px-4 backdrop-blur sm:min-h-16 sm:px-6 lg:hidden">
         <Brand />
-        <Link to="/" className="btn-ghost btn-sm">
-          <ShoppingBag className="size-4 text-yellow" aria-hidden /> Shop
-        </Link>
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          <Link to="/" className="btn-ghost btn-sm">
+            <ShoppingBag className="size-4 text-yellow" aria-hidden /> Shop
+          </Link>
+        </div>
       </header>
 
       <main

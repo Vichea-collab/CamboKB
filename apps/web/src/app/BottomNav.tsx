@@ -43,7 +43,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label={t.nav.main}
-      className="no-print bottom-bar fixed inset-x-0 bottom-0 z-30 grid grid-cols-[repeat(5,minmax(0,1fr))] border-t border-line bg-surface/95 backdrop-blur md:hidden"
+      className="no-print store-nav bottom-bar fixed inset-x-0 bottom-0 z-30 grid grid-cols-[repeat(5,minmax(0,1fr))] border-t border-line bg-surface/95 backdrop-blur md:hidden"
     >
       <Tab to="/" end icon={Home} label={t.nav.home} />
       <Tab to="/contact" icon={Headset} label={t.nav.contact} />

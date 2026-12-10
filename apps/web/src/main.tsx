@@ -14,7 +14,7 @@ blockPageZoom();
 // Inside the Telegram app, make the web view full height and match our colours.
 // (Ordinary visitors never load Telegram's script, so the first paint doesn't wait for telegram.org.)
 await loadTelegramScript();
-configureTelegramApp(telegramApp(), getComputedStyle(document.documentElement).getPropertyValue('--color-bg').trim() || '#12151a');
+configureTelegramApp(telegramApp(), () => getComputedStyle(document.documentElement).getPropertyValue('--color-bg').trim() || '#12151a');
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
