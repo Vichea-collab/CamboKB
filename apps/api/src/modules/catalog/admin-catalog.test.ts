@@ -28,6 +28,30 @@ describe('admin catalog', () => {
     categoryId = (await createCategory(ctx.prisma, { name: 'Mice', slug: 'mice' })).id;
   });
 
+  it('changes only what a partial update sends, and leaves the rest of the product alone', async () => {
+    const p = await createProduct(ctx.prisma, { priceCents: 2100, stock: 5 });
+    await ctx.prisma.product.update({
+      where: { id: p.id },
+      data: {
+        specsLine: 'Wireless',
+        description: 'A long description',
+        isSoldOut: true,
+        isActive: false,
+        specs: { create: { label: 'Weight', value: '59g' } },
+      },
+    });
+    const res = await admin.patch(`/api/v1/admin/products/${p.id}`).set('Origin', WEB_ORIGIN).send({ stock: 7 });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      stock: 7,
+      specsLine: 'Wireless',
+      description: 'A long description',
+      isActive: false,
+      specs: [{ label: 'Weight', value: '59g' }],
+    });
+    expect((await ctx.prisma.product.findUniqueOrThrow({ where: { id: p.id } })).isSoldOut).toBe(true);
+  });
+
   const productBody = (over: Record<string, unknown> = {}) => ({
     name: 'Attack Shark X11 White',
     categoryId,
